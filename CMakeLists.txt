@@ -229,7 +229,10 @@ endif()
 
 #=================== SSE2NEON ===================
 set(SSE2NEON_DIR ${CMAKE_BINARY_DIR}/_deps/sse2neon)
-file(DOWNLOAD "https://raw.githubusercontent.com/DLTcollab/sse2neon/refs/heads/master/sse2neon.h" "${SSE2NEON_DIR}/sse2neon.h")
+file(DOWNLOAD "https://raw.githubusercontent.com/DLTcollab/sse2neon/2272251cc3ad9cba8b8c47c4065811cfb396b802/sse2neon.h"
+    "${SSE2NEON_DIR}/sse2neon.h"
+    EXPECTED_HASH SHA256=932e41317cc325846256695d2aa83812ff6b6d065c8994b73a461efaf1f10bc3
+    TLS_VERIFY ON)
 
 include_directories(${SSE2NEON_DIR})
 
@@ -418,6 +421,13 @@ option(BUILD_MK64 "Build with Mario Kart 64 support" OFF)
 option(BUILD_FZERO "Build with F-Zero X support" OFF)
 add_subdirectory(tools/Torch)
 target_link_libraries(${PROJECT_NAME} PRIVATE torch "${ADDITIONAL_LIBRARY_DEPENDENCIES}")
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(libzip REQUIRED)
+    add_executable(starship-assets EXCLUDE_FROM_ALL tools/armada-assets.cpp)
+    target_link_libraries(starship-assets PRIVATE torch libzip::zip ${ADDITIONAL_LIBRARY_DEPENDENCIES})
+    configure_file(scripts/launch-thor.sh ${CMAKE_BINARY_DIR}/launch-thor.sh COPYONLY)
+endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "NintendoSwitch")
 
