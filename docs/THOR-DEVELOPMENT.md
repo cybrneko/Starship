@@ -217,14 +217,10 @@ and camera controls. The mission travel animation returns to that
 overview. Single-screen map entry uses the original camera parameters.
 
 When no gameplay or map status is being drawn, `Game_DrawIdlePanel`
-draws a stationary view of the original menu starfield. It uses the
-same star generator and colors as the menu, with local copies of the
-original seeds and fixed camera offsets, so it can draw before the
-first scene loads and stays independent of gameplay and camera state.
-The centered emblem is derived at runtime
-from the original 64x32 red fox texture (`D_GREAT_FOX_E009CB0`) in the
-player's archive. Its red chroma supplies the alpha mask, leaving one
-continuous starfield behind the emblem. The idle image is submitted
+draws a very dim red emblem on the cleared black lower framebuffer.
+The original 64x32 red fox texture (`D_GREAT_FOX_E009CB0`) comes from the
+player's archive, and its red chroma supplies the emblem's alpha mask.
+The idle image is submitted
 once per idle transition. Normal HUD and map passes replace it using
 the existing framebuffer and presenter, and no extracted texture is
 stored in the repository.
@@ -392,7 +388,10 @@ the original direct Venom transition. A Z shortcut is also available.
   emblem and original star colors on the 1240x1080 display. Captures
   taken three seconds apart had identical SHA-256 hashes, confirming
   that the idle scene remained stationary while the upper title sequence
-  continued.
+  continued. The user subsequently requested a plain black idle background
+  and an even darker red emblem, so idle starfield drawing was removed.
+  A native capture confirmed the centered subdued red emblem surrounded
+  by black on the lower screen.
 - A fullscreen 1920x1080 Sector Y pause capture showed the game and
   original pause menu on the upper screen and the enlarged HUD frozen
   on the 1240x1080 lower display. The user liked the radio size and

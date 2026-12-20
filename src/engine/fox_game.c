@@ -377,10 +377,6 @@ static void Game_DrawIdlePanel(void) {
         return;
     }
 
-    Matrix_Push(&gGfxMatrix);
-    Background_DrawIdleStarfield();
-    Matrix_Pop(&gGfxMatrix);
-
     if (!maskReady) {
         const u8* texture = LOAD_ASSET(D_GREAT_FOX_E009CB0);
         if (texture != NULL) {
@@ -402,7 +398,7 @@ static void Game_DrawIdlePanel(void) {
 
     if (maskReady) {
         RCP_SetupDL(&gMasterDisp, SETUPDL_83_OPTIONAL);
-        gDPSetPrimColor(gMasterDisp++, 0, 0, 18, 1, 3, 255);
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 8, 0, 1, 255);
         Lib_TextureRect_IA16(&gMasterDisp, emblemMask, 64, 32,
                              (DUAL_HUD_WIDTH - 64.0f * emblemScale) / 2.0f,
                              (DUAL_HUD_HEIGHT - 32.0f * emblemScale) / 2.0f, emblemScale, emblemScale);

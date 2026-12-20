@@ -191,7 +191,7 @@ f32 gStarPrevX[2][3000];
 f32 gStarPrevY[2][3000];
 
 // @port: Starfield drawn with triangles, re-engineered by @Tharo & @TheBoy181
-static void Background_DrawStarfieldView(bool idle) {
+void Background_DrawStarfield(void) {
     f32 by;
     f32 bx;
     s32 i;
@@ -200,18 +200,18 @@ static void Background_DrawStarfieldView(bool idle) {
     f32 zSin;
     f32 xField;
     f32 yField;
+    f32* xStar;
+    f32* yStar;
+    u32* color;
     float currentScreenWidth;
     float currentScreenHeight;
     float starfieldWidth;
     float starfieldHeight;
     float vx;
     float vy;
-    bool bottomView = DualScreen_IsDrawingHud();
-    f32* prevX = gStarPrevX[bottomView];
-    f32* prevY = gStarPrevY[bottomView];
-    // Reproduce the menu's original seeded star positions with local state.
-    // The idle view can be drawn before any scene has generated its stars.
-    s32 idleSeed1 = 1, idleSeed2 = 29000, idleSeed3 = 9876;
+    bool bottomMap = DualScreen_IsDrawingHud();
+    f32* prevX = gStarPrevX[bottomMap];
+    f32* prevY = gStarPrevY[bottomMap];
     const float STAR_MARGIN = 40.0f; // Margin to hide seam stars
 
     // Set projection to orthographic before drawing stars
@@ -225,40 +225,39 @@ static void Background_DrawStarfieldView(bool idle) {
     starfieldWidth = 1.0f * currentScreenWidth;
     starfieldHeight = 1.0f * currentScreenHeight;
 
-    starCount = idle ? 1000 : gStarCount;
+    starCount = gStarCount;
 
     if (starCount != 0) {
-        if (idle) {
-            xField = SCREEN_WIDTH;
-            yField = SCREEN_HEIGHT;
-            zCos = 1.0f;
-            zSin = 0.0f;
-        } else {
-            // Wrapping logic for starfield positions
-            if (gStarfieldX >= starfieldWidth) {
-                gStarfieldX -= starfieldWidth;
-            }
-            if (gStarfieldY >= starfieldHeight) {
-                gStarfieldY -= starfieldHeight;
-            }
-            if (gStarfieldX < 0.0f) {
-                gStarfieldX += starfieldWidth;
-            }
-            if (gStarfieldY < 0.0f) {
-                gStarfieldY += starfieldHeight;
-            }
-            xField = gStarfieldX;
-            yField = gStarfieldY;
-            if (gGameState != GSTATE_PLAY) {
-                starCount = 1000;
-            }
-            zCos = __cosf(gStarfieldRoll);
-            zSin = __sinf(gStarfieldRoll);
+        // Wrapping logic for starfield positions
+        if (gStarfieldX >= starfieldWidth) {
+            gStarfieldX -= starfieldWidth;
+        }
+        if (gStarfieldY >= starfieldHeight) {
+            gStarfieldY -= starfieldHeight;
+        }
+        if (gStarfieldX < 0.0f) {
+            gStarfieldX += starfieldWidth;
+        }
+        if (gStarfieldY < 0.0f) {
+            gStarfieldY += starfieldHeight;
+        }
+        xField = gStarfieldX;
+        yField = gStarfieldY;
+
+        xStar = gStarOffsetsX;
+        yStar = gStarOffsetsY;
+        color = gStarFillColors;
+
+        if (gGameState != GSTATE_PLAY) {
+            starCount = 1000;
         }
 
         starCount = starCount * 3; // Adjust multiplier as needed
 
-        if (!idle && CVarGetInteger("gDisableStarsInterpolation", 0) == 1) {
+        zCos = __cosf(gStarfieldRoll);
+        zSin = __sinf(gStarfieldRoll);
+
+        if (CVarGetInteger("gDisableStarsInterpolation", 0) == 1) {
             FrameInterpolation_ShouldInterpolateFrame(false);
         }
 
@@ -268,24 +267,16 @@ static void Background_DrawStarfieldView(bool idle) {
         // The lower panel has the same physical height as the upper panel.
         // Continue the original coordinate field below the upper view,
         // keeping the star size and movement consistent across the seam.
-        f32 scale = bottomView ? DUAL_HUD_HEIGHT / renderMaskHeight : 1.0f;
-        float renderMaskWidth = bottomView ? DUAL_HUD_WIDTH / scale :
+        f32 scale = bottomMap ? DUAL_HUD_HEIGHT / renderMaskHeight : 1.0f;
+        float renderMaskWidth = bottomMap ? DUAL_HUD_WIDTH / scale :
                                             originalWidth * (GameEngine_GetAspectRatio() / originalAspect);
         float marginX = (currentScreenWidth - renderMaskWidth) / 2;
-        float renderTop = bottomView ? renderMaskHeight * 2 : renderMaskHeight;
+        float renderTop = bottomMap ? renderMaskHeight * 2 : renderMaskHeight;
 
-        for (i = 0; i < starCount; i++) {
+        for (i = 0; i < starCount; i++, yStar++, xStar++, color++) {
             // Adjust star positions with field offsets
-            u32 color;
-            if (idle) {
-                bx = Rand_ZeroOneSeededState(&idleSeed1, &idleSeed2, &idleSeed3) * starfieldWidth + xField;
-                by = Rand_ZeroOneSeededState(&idleSeed1, &idleSeed2, &idleSeed3) * starfieldHeight + yField;
-                color = gStarColors[i % ARRAY_COUNT(gStarColors)];
-            } else {
-                bx = gStarOffsetsX[i] + xField;
-                by = gStarOffsetsY[i] + yField;
-                color = gStarFillColors[i];
-            }
+            bx = *xStar + xField;
+            by = *yStar + yField;
 
             // Wrapping logic for individual stars along X-axis
             if (bx >= starfieldWidth) {
@@ -318,17 +309,17 @@ static void Background_DrawStarfieldView(bool idle) {
                 bool skipInterpolation = (fabsf(vx - prevX[i]) > (marginX + renderMaskWidth) / 2.0f) ||
                                          (fabsf(vy - prevY[i]) > renderMaskHeight);
 
-                if (!idle && skipInterpolation) {
+                if (skipInterpolation) {
                     // @port Skip interpolation
                     FrameInterpolation_ShouldInterpolateFrame(false);
-                } else if (!idle) {
-                    FrameInterpolation_RecordOpenChild(bottomView ? "MapBottomStarfield" : "Starfield", i);
+                } else {
+                    FrameInterpolation_RecordOpenChild(bottomMap ? "MapBottomStarfield" : "Starfield", i);
                     FrameInterpolation_RecordMarker(__FILE__, __LINE__);
                 }
 
                 // Translate to (vx, vy) in ortho coordinates
                 Matrix_Push(&gGfxMatrix);
-                if (bottomView) {
+                if (bottomMap) {
                     Matrix_Translate(gGfxMatrix, (vx - currentScreenWidth / 2.0f) * scale + DUAL_MAP_X_OFFSET,
                                      SCREEN_HEIGHT / 2.0f - (vy - renderTop) * scale, 0.0f, MTXF_NEW);
                     Matrix_Scale(gGfxMatrix, scale, scale, 1.0f, MTXF_APPLY);
@@ -339,11 +330,11 @@ static void Background_DrawStarfieldView(bool idle) {
                 Matrix_SetGfxMtx(&gMasterDisp);
 
                 // Convert color from fill color (assuming RGB5A1) to RGBA8
-                u8 r = ((color >> 11) & 0x1F);
+                u8 r = ((*color >> 11) & 0x1F);
                 r = (r << 3) | (r >> 2); // Convert 5-bit to 8-bit
-                u8 g = ((color >> 6) & 0x1F);
+                u8 g = ((*color >> 6) & 0x1F);
                 g = (g << 3) | (g >> 2); // Convert 5-bit to 8-bit
-                u8 b = ((color >> 1) & 0x1F);
+                u8 b = ((*color >> 1) & 0x1F);
                 b = (b << 3) | (b >> 2); // Convert 5-bit to 8-bit
                 u8 a = 255;              // Fully opaque
 
@@ -353,21 +344,19 @@ static void Background_DrawStarfieldView(bool idle) {
                 gSPDisplayList(gMasterDisp++, starDL);
                 Matrix_Pop(&gGfxMatrix);
 
-                if (!idle && skipInterpolation) {
+                if (skipInterpolation) {
                     // @port Re-enable Interpolation if it was skipped
                     FrameInterpolation_ShouldInterpolateFrame(true);
-                } else if (!idle) {
+                } else {
                     FrameInterpolation_RecordCloseChild();
                 }
 
-                if (!idle) {
-                    prevX[i] = vx;
-                    prevY[i] = vy;
-                }
+                prevX[i] = vx;
+                prevY[i] = vy;
             }
         }
 
-        if (!idle && CVarGetInteger("gDisableStarsInterpolation", 0) == 1) {
+        if (CVarGetInteger("gDisableStarsInterpolation", 0) == 1) {
             FrameInterpolation_ShouldInterpolateFrame(true);
         }
     }
@@ -378,14 +367,6 @@ static void Background_DrawStarfieldView(bool idle) {
     // Finalize rendering state
     gDPPipeSync(gMasterDisp++);
     gDPSetColorDither(gMasterDisp++, G_CD_MAGICSQ);
-}
-
-void Background_DrawStarfield(void) {
-    Background_DrawStarfieldView(false);
-}
-
-void Background_DrawIdleStarfield(void) {
-    Background_DrawStarfieldView(true);
 }
 
 void Background_DrawPartialStarfield(s32 yMin, s32 yMax) { // Stars that are in the Epilogue

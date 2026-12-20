@@ -39,16 +39,13 @@ void Rand_SetSeed(s32 seed1, s32 seed2, s32 seed3) {
     sSeededRandSeed3 = seed3;
 }
 
-f32 Rand_ZeroOneSeededState(s32* seed1, s32* seed2, s32* seed3) {
-    *seed1 = (*seed1 * 171) % 30269;
-    *seed2 = (*seed2 * 172) % 30307;
-    *seed3 = (*seed3 * 170) % 30323;
-
-    return fabsf(Math_ModF((*seed1 / 30269.0f) + (*seed2 / 30307.0f) + (*seed3 / 30323.0f), 1.0f));
-}
-
 f32 Rand_ZeroOneSeeded(void) {
-    return Rand_ZeroOneSeededState(&sSeededRandSeed1, &sSeededRandSeed2, &sSeededRandSeed3);
+    sSeededRandSeed1 = (sSeededRandSeed1 * 171) % 30269;
+    sSeededRandSeed2 = (sSeededRandSeed2 * 172) % 30307;
+    sSeededRandSeed3 = (sSeededRandSeed3 * 170) % 30323;
+
+    return fabsf(
+        Math_ModF((sSeededRandSeed1 / 30269.0f) + (sSeededRandSeed2 / 30307.0f) + (sSeededRandSeed3 / 30323.0f), 1.0f));
 }
 
 f32 Math_Atan2F(f32 y, f32 x) {
