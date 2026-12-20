@@ -287,8 +287,13 @@ also available.
   visible, and the life counter changed from three to four.
   At the user's request, the next revision moved the complete radar
   240 physical pixels left and the boss gauge 600 pixels right, to
-  maintain the former right margin. That revision compiled successfully
-  on Ariadne; the revised positions await a new mission launch.
+  maintain the former right margin. The user tested the revised
+  positions in Katina and preferred the original right-hand radar and
+  center-column boss gauge, so those positions were restored.
+  The later Katina mission-start checkpoint retained the two completed
+  planets (123 and 77 hits), 200 total hits, five lives, seven saved
+  rings, single lasers, and the damaged teammates' shield values.
+  Relaunching resumed Katina through its original introduction.
 - Steam exits previously showed `double free or corruption (!prev)`.
   Signal handling now defers SIGTERM, SIGINT and SIGQUIT to the main
   loop, joins the audio thread and uses matching `delete[]` for the
