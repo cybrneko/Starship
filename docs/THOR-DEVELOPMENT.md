@@ -201,8 +201,14 @@ visible. The hit totals and remaining Arwings sit along the top. The
 original seven-slot route strip is centered across the middle, including
 the 3D planet models, flashing selection, colored links, medals, mission
 hit counts, and teammate indicators. A translated perspective viewport
-aligns the models with their original 2D frames. The lower panel has a
-black background, with a yellow map-font clock at the bottom left and
+aligns the models with their original 2D frames. The lower map now draws
+the original starfield behind its status elements. The existing
+`Background_DrawStarfield` renderer selects the region immediately below
+the upper view in the same generated field, using the same camera
+offsets, colors and rotation. Its lower-view projection preserves the
+apparent size of the original stars on the two equally tall Thor panels.
+Each view keeps its own star interpolation history. A yellow map-font
+clock sits at the bottom left and
 battery percentage, boost gauge assets, and charging indicator at the
 bottom right. The original map and route-choice controls use the upper
 screen. Dual-screen map overview cameras orbit the system's central
@@ -352,6 +358,16 @@ the original direct Venom transition. A Z shortcut is also available.
   status text. Captures with and without the Solar model verified its
   original flashing behavior. The game-over and retry animation paths
   still need a hands-on test in the new map layout.
+- The user approved the shared starfield on the two screens, including
+  its movement with the map. Native captures showed the original star
+  colors and the complete campaign information over the lower backdrop.
+  The user noticed the lower display's lower frame rate during motion.
+  Removing the 33 ms limiter still yielded 57.9 upper FPS and 30.3 lower
+  submissions per second, with 4.06 ms mean readback/presentation cost.
+  An experimental bounded second frame in flight reached 53.6 upper FPS
+  and 51.3 lower submissions per second at 4.39 ms mean cost, but the user
+  reported audio crackling. At the user's request, the original paced
+  presentation path was restored. The starfield remains on both screens.
 - A fullscreen 1920x1080 Sector Y pause capture showed the game and
   original pause menu on the upper screen and the enlarged HUD frozen
   on the 1240x1080 lower display. The user liked the radio size and

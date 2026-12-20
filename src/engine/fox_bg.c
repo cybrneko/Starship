@@ -23,6 +23,7 @@
 
 #include "prevent_bss_reordering2.h"
 #include "port/interpolation/FrameInterpolation.h"
+#include "port/dual/DualScreen.h"
 // #include "prevent_bss_reordering3.h"
 
 #include "water_effect.inc"
@@ -184,9 +185,10 @@ static Gfx starSetupDL[] = {
     gsSPEndDisplayList(),
 };
 
-// New global variables for storing the previoous positions
-f32 gStarPrevX[3000];
-f32 gStarPrevY[3000];
+// Each view needs its own interpolation history for stars entering or
+// leaving that view. Both use the same generated starfield coordinates.
+f32 gStarPrevX[2][3000];
+f32 gStarPrevY[2][3000];
 
 // @port: Starfield drawn with triangles, re-engineered by @Tharo & @TheBoy181
 void Background_DrawStarfield(void) {
@@ -207,6 +209,9 @@ void Background_DrawStarfield(void) {
     float starfieldHeight;
     float vx;
     float vy;
+    bool bottomMap = DualScreen_IsDrawingHud();
+    f32* prevX = gStarPrevX[bottomMap];
+    f32* prevY = gStarPrevY[bottomMap];
     const float STAR_MARGIN = 40.0f; // Margin to hide seam stars
 
     // Set projection to orthographic before drawing stars
@@ -257,10 +262,16 @@ void Background_DrawStarfield(void) {
         }
 
         float originalWidth = currentScreenWidth / 3;
-        float originalAspect = originalWidth / (currentScreenHeight / 3);
-        float renderMaskWidth = originalWidth * (GameEngine_GetAspectRatio() / originalAspect);
-        float marginX = (currentScreenWidth - renderMaskWidth) / 2;
         float renderMaskHeight = currentScreenHeight / 3;
+        float originalAspect = originalWidth / renderMaskHeight;
+        // The lower panel has the same physical height as the upper panel.
+        // Continue the original coordinate field below the upper view,
+        // keeping the star size and movement consistent across the seam.
+        f32 scale = bottomMap ? DUAL_HUD_HEIGHT / renderMaskHeight : 1.0f;
+        float renderMaskWidth = bottomMap ? DUAL_HUD_WIDTH / scale :
+                                            originalWidth * (GameEngine_GetAspectRatio() / originalAspect);
+        float marginX = (currentScreenWidth - renderMaskWidth) / 2;
+        float renderTop = bottomMap ? renderMaskHeight * 2 : renderMaskHeight;
 
         for (i = 0; i < starCount; i++, yStar++, xStar++, color++) {
             // Adjust star positions with field offsets
@@ -293,23 +304,29 @@ void Background_DrawStarfield(void) {
 
             // Check if the star is within the visible screen area with margin
             if (vx >= (marginX - STAR_MARGIN) && vx <= (marginX + renderMaskWidth + STAR_MARGIN) &&
-                vy >= (renderMaskHeight - STAR_MARGIN) && vy <= ((renderMaskHeight * 2) + STAR_MARGIN)) {
+                vy >= (renderTop - STAR_MARGIN) && vy <= (renderTop + renderMaskHeight + STAR_MARGIN)) {
 
-                bool skipInterpolation = (fabsf(vx - gStarPrevX[i]) > (marginX + renderMaskWidth) / 2.0f) ||
-                                         (fabsf(vy - gStarPrevY[i]) > ((renderMaskHeight * 2)) / 2.0f);
+                bool skipInterpolation = (fabsf(vx - prevX[i]) > (marginX + renderMaskWidth) / 2.0f) ||
+                                         (fabsf(vy - prevY[i]) > renderMaskHeight);
 
                 if (skipInterpolation) {
                     // @port Skip interpolation
                     FrameInterpolation_ShouldInterpolateFrame(false);
                 } else {
-                    FrameInterpolation_RecordOpenChild("Starfield", i);
+                    FrameInterpolation_RecordOpenChild(bottomMap ? "MapBottomStarfield" : "Starfield", i);
                     FrameInterpolation_RecordMarker(__FILE__, __LINE__);
                 }
 
                 // Translate to (vx, vy) in ortho coordinates
                 Matrix_Push(&gGfxMatrix);
-                Matrix_Translate(gGfxMatrix, vx - (currentScreenWidth / 2.0f), -(vy - (currentScreenHeight / 2.0f)),
-                                 0.0f, MTXF_NEW);
+                if (bottomMap) {
+                    Matrix_Translate(gGfxMatrix, (vx - currentScreenWidth / 2.0f) * scale + DUAL_MAP_X_OFFSET,
+                                     SCREEN_HEIGHT / 2.0f - (vy - renderTop) * scale, 0.0f, MTXF_NEW);
+                    Matrix_Scale(gGfxMatrix, scale, scale, 1.0f, MTXF_APPLY);
+                } else {
+                    Matrix_Translate(gGfxMatrix, vx - (currentScreenWidth / 2.0f), -(vy - (currentScreenHeight / 2.0f)),
+                                     0.0f, MTXF_NEW);
+                }
                 Matrix_SetGfxMtx(&gMasterDisp);
 
                 // Convert color from fill color (assuming RGB5A1) to RGBA8
@@ -334,8 +351,8 @@ void Background_DrawStarfield(void) {
                     FrameInterpolation_RecordCloseChild();
                 }
 
-                gStarPrevX[i] = vx;
-                gStarPrevY[i] = vy;
+                prevX[i] = vx;
+                prevY[i] = vy;
             }
         }
 

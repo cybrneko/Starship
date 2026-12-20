@@ -2073,6 +2073,9 @@ void Map_Draw(void) {
     bottomStatus = gGameState == GSTATE_MAP && sMapState != MAP_GAME_OVER && Map_ShowCampaignStatus() &&
                    DualScreen_Begin(&gMasterDisp);
     if (bottomStatus) {
+        Matrix_Push(&gGfxMatrix);
+        Background_DrawStarfield();
+        Matrix_Pop(&gGfxMatrix);
         DualScreen_SetMapViewport(&gMasterDisp, false);
     }
     Map_801A9DE8();
