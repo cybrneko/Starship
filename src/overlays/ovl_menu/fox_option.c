@@ -46,6 +46,7 @@ f32 sNameEntryLightYrot;
 OptionId sMenuEntryState;
 s32 D_menu_801B9128;
 s32 sMainMenuState;
+static s32 sCampaignMenuCursor;
 s32 D_menu_801B9130;
 s32 D_menu_801B9134;
 s32 D_menu_801B9138;
@@ -973,6 +974,13 @@ void Option_MainMenu_Update(void) {
                 }
             }
 
+            if (sMainMenuCursor == OPTION_MAP && Campaign_HasCheckpoint() &&
+                (gControllerPress[gMainController].button & (A_BUTTON | START_BUTTON))) {
+                AUDIO_PLAY_SFX(NA_SE_ARWING_DECIDE, gDefaultSfxSource, 4);
+                sCampaignMenuCursor = 0;
+                sMainMenuState = 13;
+                break;
+            }
             if ((sMainMenuCursor == OPTION_MAP && (gControllerPress[gMainController].button & Z_TRIG) &&
                  Campaign_RequestContinue()) ||
                 (gControllerPress[gMainController].button & (A_BUTTON | START_BUTTON))) {
@@ -991,6 +999,31 @@ void Option_MainMenu_Update(void) {
                 sWipeHeight = 0;
                 sLevelStartState = 1;
                 sMainMenuState = 100;
+            }
+            break;
+
+        case 13:
+            if (Option_Input_MoveCursor_Y(&sCampaignMenuCursor, 1, true, 1, 20, 5, 4, gMainController,
+                                          &D_menu_801B9180)) {
+                AUDIO_PLAY_SFX(NA_SE_ARWING_CURSOR, gDefaultSfxSource, 4);
+            }
+            if (gControllerPress[gMainController].button & U_JPAD) {
+                sCampaignMenuCursor = 0;
+            } else if (gControllerPress[gMainController].button & D_JPAD) {
+                sCampaignMenuCursor = 1;
+            }
+            if (gControllerPress[gMainController].button & B_BUTTON) {
+                AUDIO_PLAY_SFX(NA_SE_ARWING_CANCEL, gDefaultSfxSource, 4);
+                sMainMenuState = 1;
+            } else if (gControllerPress[gMainController].button & (A_BUTTON | START_BUTTON)) {
+                if (sCampaignMenuCursor == 0 && !Campaign_RequestContinue()) {
+                    sMainMenuState = 1;
+                    break;
+                }
+                AUDIO_PLAY_SFX(NA_SE_ARWING_DECIDE, gDefaultSfxSource, 4);
+                sLightningYpos = sOptionCardPosY[sMainMenuCursor];
+                sDrawCursor = false;
+                sMainMenuState = 11;
             }
             break;
 
@@ -1104,10 +1137,15 @@ void Option_MainMenu_Draw(void) {
     }
 
     Option_CardLightning_Update();
-    if (sMainMenuState == 1 && sMainMenuCursor == OPTION_MAP && Campaign_HasCheckpoint()) {
+    if (sMainMenuState == 13) {
+        Graphics_FillRectangle(&gMasterDisp, 58, 80, 262, 160, 0, 0, 40, 235);
         RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
-        gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
-        Graphics_DisplaySmallText(82, 213, 1.0f, 1.0f, "Z: CONTINUE CAMPAIGN");
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, sCampaignMenuCursor == 0 ? 0 : 255, 255);
+        Graphics_DisplaySmallText(83, 101, 1.0f, 1.0f, "CONTINUE CAMPAIGN");
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, sCampaignMenuCursor == 1 ? 0 : 255, 255);
+        Graphics_DisplaySmallText(104, 128, 1.0f, 1.0f, "NEW CAMPAIGN");
+        Option_VsSelectionArrows_Draw(68, sCampaignMenuCursor == 0 ? 101 : 128, 176, 255, 255, 255);
+        Option_AcceptCancel_Draw();
     }
 }
 
