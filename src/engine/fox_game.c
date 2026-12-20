@@ -1,6 +1,7 @@
 #include "prevent_bss_reordering.h"
 #include "global.h"
 #include "port/dual/DualScreen.h"
+#include "port/campaign/Campaign.h"
 #include "sf64dma.h"
 #include "assets/ast_logo.h"
 #include "mods.h"
@@ -93,6 +94,12 @@ void Game_SetGameState(void) {
 
     switch (gNextGameState) {
         case GSTATE_PLAY:
+            // The final mission starts without a map route selection. Later
+            // phases of Venom retain the mission-start checkpoint.
+            if ((gCurrentLevel == LEVEL_BOLSE || gCurrentLevel == LEVEL_AREA_6) &&
+                (gNextLevel == LEVEL_VENOM_1 || gNextLevel == LEVEL_VENOM_2) && gNextLevelPhase == 0) {
+                Campaign_SaveMission(gNextLevel);
+            }
             gCurrentLevel = gNextLevel;
             Play_Setup();
             gPlayState = PLAY_STANDBY;
@@ -106,7 +113,11 @@ void Game_SetGameState(void) {
             gMapState = 0;
             break;
         case GSTATE_GAME_OVER:
+            Campaign_End();
             D_ctx_80177868 = 0;
+            break;
+        case GSTATE_ENDING:
+            Campaign_End();
             break;
     }
     Memory_FreeAll();
@@ -417,6 +428,7 @@ void Game_Update(void) {
                 break;
 
             case GSTATE_INIT:
+                Campaign_Leave();
                 gGameState = GSTATE_TITLE;
                 gTitleState = 1;
                 gClearPlayerInfo = true;

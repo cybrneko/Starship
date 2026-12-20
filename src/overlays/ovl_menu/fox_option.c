@@ -7,6 +7,7 @@
 #include "mods.h"
 #include "prevent_bss_reordering.h"
 #include "global.h"
+#include "port/campaign/Campaign.h"
 #include "fox_option.h"
 #include "assets/ast_text.h"
 #include "assets/ast_font_3d.h"
@@ -831,6 +832,7 @@ void Option_MainMenu_Setup(void) {
     s32 i;
 
     D_game_800D2870 = false;
+    Campaign_Refresh();
     gBlurAlpha = 255;
     gControllerLock = 0;
     gStarCount = 800;
@@ -971,7 +973,9 @@ void Option_MainMenu_Update(void) {
                 }
             }
 
-            if (gControllerPress[gMainController].button & (A_BUTTON | START_BUTTON)) {
+            if ((sMainMenuCursor == OPTION_MAP && (gControllerPress[gMainController].button & Z_TRIG) &&
+                 Campaign_RequestContinue()) ||
+                (gControllerPress[gMainController].button & (A_BUTTON | START_BUTTON))) {
 #if DEBUG_VERSUS == 0
                 if (sMainMenuCursor == 2) {
                     break;
@@ -1100,6 +1104,11 @@ void Option_MainMenu_Draw(void) {
     }
 
     Option_CardLightning_Update();
+    if (sMainMenuState == 1 && sMainMenuCursor == OPTION_MAP && Campaign_HasCheckpoint()) {
+        RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
+        Graphics_DisplaySmallText(82, 213, 1.0f, 1.0f, "Z: CONTINUE CAMPAIGN");
+    }
 }
 
 void Option_Versus_Setup(void) {

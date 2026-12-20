@@ -62,3 +62,4 @@ mods*/
 *.rom
 campaign-checkpoint.json
 campaign-checkpoint.json.tmp
+campaign-checkpoint.json.tmp.*

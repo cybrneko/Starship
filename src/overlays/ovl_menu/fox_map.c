@@ -6,6 +6,7 @@
 
 #include "mods.h"
 #include "global.h"
+#include "port/campaign/Campaign.h"
 #include "fox_map.h"
 #include "fox_option.h"
 #include "sf64save.h"
@@ -1127,6 +1128,7 @@ void Map_Level_CamSetup(void);
 void Map_PathStatus_Setup(void);
 void Map_CurrentPlanet_SetAlpha(void);
 void Map_PlanetExplosions_Setup(void);
+void Map_SetState_ZoomPlanet(void);
 bool Map_PlanetSaveSlot_Setup(LevelId, PlanetSaveSlotTypes);
 void Map_Update(void);
 s32 Map_801A05B4(void);
@@ -1632,6 +1634,22 @@ void Map_Setup_Menu(void) {
     path2 = Map_GetPathId(sCurrentPlanetId, sPlanets[sCurrentPlanetId].dest2);
     gPlanetPathStatus[path1] = 1;
     gPlanetPathStatus[path2] = 1;
+
+    if (Campaign_Restore()) {
+        sCurrentPlanetId = gMissionPlanet[gMissionNumber];
+        sPrevPlanetId = gMissionNumber > 0 ? gMissionPlanet[gMissionNumber - 1] : PLANET_NONE;
+        if (gCurrentLevel == LEVEL_VENOM_1 || gCurrentLevel == LEVEL_VENOM_2) {
+            // Normally entered directly from Bolse or Area 6.
+            gNextLevel = gCurrentLevel;
+            gNextGameState = GSTATE_PLAY;
+        } else {
+            Map_CurrentPlanet_SetAlpha();
+            Map_PlanetExplosions_Setup();
+            Map_SetState_ZoomPlanet();
+        }
+    } else {
+        Campaign_StartNew();
+    }
 }
 
 void Map_PathStatus_Setup(void) {
@@ -2430,6 +2448,9 @@ void Map_ZoomPlanet_Update(void) {
 
     switch (sMapSubState) {
         case 0:
+            // The player has committed to this route, before the briefing starts.
+            Map_CurrentLevel_Setup();
+            Campaign_SaveMission(gCurrentLevel);
             Map_ZoomPlanet_Setup();
 
             D_menu_801CD94C = 0;
@@ -3606,6 +3627,7 @@ void Map_PathChange_Input(void) {
 }
 
 void Map_GoToGameOver(void) {
+    Campaign_End();
     gStarCount = 0;
     gGameState = GSTATE_GAME_OVER;
     D_ctx_80177868 = 0;

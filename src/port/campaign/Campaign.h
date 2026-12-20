@@ -1,0 +1,35 @@
+#pragma once
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// Mission-entry values only. File encoding is explicit in CampaignFile.cpp.
+typedef struct CampaignCheckpoint {
+    int32_t level, mission, expert, clearPlayerInfo;
+    int32_t totalHits, lives, bombs, lasers, savedRings, greatFoxIntact;
+    int32_t planets[7], missionHits[7], medals[7], teamStatus[7];
+    int32_t teamShields[6], savedTeamShields[6], previousTeamShields[6];
+    int32_t previousSavedTeamShields[6], retryTeamShields[6];
+    int32_t starWolfAlive[6], savedStarWolfAlive[6];
+    int32_t cleared[30], pathStatus[24];
+} CampaignCheckpoint;
+
+void Campaign_Refresh(void);
+int32_t Campaign_HasCheckpoint(void);
+int32_t Campaign_RequestContinue(void);
+int32_t Campaign_Restore(void);
+void Campaign_StartNew(void);
+void Campaign_SaveMission(int32_t level);
+void Campaign_End(void);
+void Campaign_Leave(void);
+
+int32_t Campaign_ValidateRoute(const CampaignCheckpoint* checkpoint);
+int32_t CampaignFile_Read(CampaignCheckpoint* checkpoint);
+int32_t CampaignFile_Write(const CampaignCheckpoint* checkpoint);
+void CampaignFile_Remove(void);
+
+#ifdef __cplusplus
+}
+#endif
