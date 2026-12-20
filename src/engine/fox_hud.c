@@ -1954,9 +1954,9 @@ void HUD_RadarMark_Draw(s32 type) {
 }
 
 // Scale the original radar frame, texture markers, and projected 3D marks
-// about a common center, leaving a reserved column for boss health.
+// about a common center, leaving the right-hand column for boss health.
 #define DUAL_RADAR_SCALE 1.5f
-#define DUAL_RADAR_CENTER_X 238.0f
+#define DUAL_RADAR_CENTER_X 178.0f
 #define DUAL_RADAR_CENTER_Y 139.0f
 #define RADAR_CENTER_X 263.0f
 #define RADAR_CENTER_Y 185.0f
@@ -3233,7 +3233,7 @@ void HUD_DrawBossHealth(void) {
 
         Math_SmoothStepToF(&D_801616C0, 25.0f, 0.3f, 4.0f, 4.0f);
 
-        sp3C = D_801616C0 + (DualScreen_IsDrawingHud() ? 78.0f : 0.0f);
+        sp3C = D_801616C0 + (DualScreen_IsDrawingHud() ? 228.0f : 0.0f);
         temp1 = DualScreen_IsDrawingHud() ? 78.0f : 52.0f;
         temp2 = sp3C + 5.0f;
         temp3 = temp1 + 3.0f;
