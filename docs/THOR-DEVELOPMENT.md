@@ -177,9 +177,9 @@ countdown have their own spaces beside it.
 The background uses the original 16x32 RGBA16 Arwing switch-bank
 material, `ast_arwing/D_arwing_30147E8`. The player's extracted
 `aAwCockpitViewDL` was inspected to confirm that it directly references
-this texture. The first redirected HUD pass draws it in a single
-uniformly scaled texture rectangle with mirrored columns, upright rows
-and a dark tint so the gauges and messages remain legible. The asset is
+this texture. The first redirected HUD pass draws one enlarged pair of
+mirrored halves across the panel with a dark tint so the gauges and
+messages remain legible. The asset is
 defined for both supported US ROM revisions. No new texture files are
 included in the fork.
 The player shield and radio teammate health bar account for the
@@ -331,9 +331,13 @@ also available.
   instrument and switch panels beside the radar. That revision built
   successfully and was launched on Ariadne. The user selected the
   bottom-right switch-bank design as the only background material. The
-  final revision built and launched successfully. Its paused Katina
-  capture verified that the tinted switch-bank texture filled the
-  lower display underneath the original instruments, radio and radar.
+  switch-bank-only revision built and launched successfully. Its paused
+  Katina capture verified that the tiled texture filled the lower
+  display underneath the original instruments, radio and radar. The
+  user requested one enlarged panel and a substantially darker tint,
+  so the final version draws a single symmetrical switch bank. The
+  native build and Katina capture confirmed that the panel filled the
+  lower display, and the user approved the appearance on Ariadne.
 - Steam exits previously showed `double free or corruption (!prev)`.
   Signal handling now defers SIGTERM, SIGINT and SIGQUIT to the main
   loop, joins the audio thread and uses matching `delete[]` for the

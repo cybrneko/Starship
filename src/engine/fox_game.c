@@ -357,14 +357,14 @@ void Game_SetScene(void) {
 }
 
 static void Game_DrawCockpitBackground(void) {
-    // The original first-person Arwing cockpit uses this switch-bank
-    // texture. Mirror adjacent columns, keeping each row upright.
+    // Use one pair of mirrored halves of the original cockpit switch
+    // bank to cover the panel, with a subdued tint underneath the HUD.
     RCP_SetupDL(&gMasterDisp, SETUPDL_76);
-    gDPSetPrimColor(gMasterDisp++, 0, 0, 54, 62, 76, 255);
+    gDPSetPrimColor(gMasterDisp++, 0, 0, 24, 30, 40, 255);
     gDPLoadTextureBlock(gMasterDisp++, D_arwing_30147E8, G_IM_FMT_RGBA, G_IM_SIZ_16b, 16, 32, 0,
-                        G_TX_MIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 4, 5, G_TX_NOLOD, G_TX_NOLOD);
+                        G_TX_MIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_CLAMP, 4, 5, G_TX_NOLOD, G_TX_NOLOD);
     gSPWideTextureRectangle(gMasterDisp++, 0, 0, DUAL_HUD_WIDTH * 4, DUAL_HUD_HEIGHT * 4,
-                            G_TX_RENDERTILE, 64, 0, 410, 410);
+                            G_TX_RENDERTILE, 0, 0, 32 * 1024 / DUAL_HUD_WIDTH, 32 * 1024 / DUAL_HUD_HEIGHT);
 }
 
 void Game_Update(void) {
