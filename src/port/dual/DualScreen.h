@@ -3,11 +3,12 @@
 // Logical coordinates at exactly the Thor's 1240:1080 aspect ratio.
 #define DUAL_HUD_WIDTH 310
 #define DUAL_HUD_HEIGHT 270
+#define DUAL_RADAR_VIEWPORT_OFFSET (DUAL_HUD_HEIGHT - 240)
 #define DUAL_RADIO_PORTRAIT_X 14
-#define DUAL_RADIO_PORTRAIT_Y 198
+#define DUAL_RADIO_PORTRAIT_Y 98
 #define DUAL_RADIO_BOX_X 84
-#define DUAL_RADIO_NAME_Y 185
-#define DUAL_RADIO_TEAM_Y 178
+#define DUAL_RADIO_NAME_Y 85
+#define DUAL_RADIO_TEAM_Y 78
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,6 +23,7 @@ void DualScreen_End(Gfx** displayList);
 int DualScreen_IsDrawingHud(void);
 float DualScreen_UIScale(void);
 void DualScreen_SetViewport(Gfx** displayList, int orthographic);
+void DualScreen_SetRadarViewport(Gfx** displayList);
 
 #ifdef __cplusplus
 }

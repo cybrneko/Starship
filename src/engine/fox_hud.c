@@ -340,8 +340,8 @@ void HUD_GoldRings_Draw(void) {
 
     if (DualScreen_IsDrawingHud()) {
         for (i = 1; i < ARRAY_COUNT(D_800D1AD8); i++) {
-            D_800D1AD8[i] = 141.0f;
-            D_800D1AC4[i] = 29.0f + (i - 1) * 19.0f;
+            D_800D1AD8[i] = 63.0f;
+            D_800D1AC4[i] = 149.0f + (i - 1) * 19.0f;
         }
     }
 
@@ -1954,10 +1954,11 @@ void HUD_RadarMark_Draw(s32 type) {
 }
 
 // Scale the original radar frame, texture markers, and projected 3D marks
-// about a common center, leaving a reserved column for boss health.
-#define DUAL_RADAR_SCALE 1.5f
-#define DUAL_RADAR_CENTER_X 238.0f
-#define DUAL_RADAR_CENTER_Y 139.0f
+// about a common center below the radio. Reserve the side columns for
+// the original boss gauge and contextual indicators.
+#define DUAL_RADAR_SCALE 1.35f
+#define DUAL_RADAR_CENTER_X 159.5f
+#define DUAL_RADAR_CENTER_Y 213.5f
 #define RADAR_CENTER_X 263.0f
 #define RADAR_CENTER_Y 185.0f
 
@@ -2227,8 +2228,9 @@ s32 HUD_RadarMarks_Update(void) {
         f32 unitsPerPixel = -z1 * tanf(gFovY * M_DTOR * 0.5f) / (SCREEN_HEIGHT / 2.0f);
         x1 = x1 * layoutScale + (DUAL_RADAR_CENTER_X - SCREEN_WIDTH / 2.0f -
                                  (RADAR_CENTER_X - SCREEN_WIDTH / 2.0f) * layoutScale) * unitsPerPixel;
-        y1 = y1 * layoutScale + (SCREEN_HEIGHT / 2.0f - DUAL_RADAR_CENTER_Y -
+        y1 = y1 * layoutScale + (SCREEN_HEIGHT / 2.0f + DUAL_RADAR_VIEWPORT_OFFSET - DUAL_RADAR_CENTER_Y -
                                  (SCREEN_HEIGHT / 2.0f - RADAR_CENTER_Y) * layoutScale) * unitsPerPixel;
+        DualScreen_SetRadarViewport(&gMasterDisp);
     }
 
     Matrix_Push(&gGfxMatrix);
@@ -2268,6 +2270,7 @@ s32 HUD_RadarMarks_Update(void) {
     }
 
     Matrix_Pop(&gGfxMatrix);
+    DualScreen_SetViewport(&gMasterDisp, false);
     return 0;
 }
 
@@ -2397,8 +2400,8 @@ void HUD_IncomingMsg_Update(void) {
 }
 
 void HUD_IncomingMsg_Draw(void) {
-    f32 xPos = DualScreen_IsDrawingHud() ? 14.0f : 142.0f;
-    f32 yPos = DualScreen_IsDrawingHud() ? 155.0f : 18.0f;
+    f32 xPos = DualScreen_IsDrawingHud() ? 225.0f : 142.0f;
+    f32 yPos = DualScreen_IsDrawingHud() ? 200.0f : 18.0f;
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
@@ -3224,6 +3227,7 @@ void HUD_DrawBossHealth(void) {
     f32 temp6;
     f32 temp7;
     f32 var_fv0;
+    f32 barScale = DualScreen_IsDrawingHud() ? 0.88f : 1.0f;
 
     if ((gShowBossHealth == 1) && (gTeamShields[TEAM_ID_SLIPPY] > 0)) {
         if ((gBossHealthBar >= 0) && (D_801616BC == -1.0f)) {
@@ -3233,8 +3237,8 @@ void HUD_DrawBossHealth(void) {
 
         Math_SmoothStepToF(&D_801616C0, 25.0f, 0.3f, 4.0f, 4.0f);
 
-        sp3C = D_801616C0 + (DualScreen_IsDrawingHud() ? 78.0f : 0.0f);
-        temp1 = DualScreen_IsDrawingHud() ? 78.0f : 52.0f;
+        sp3C = D_801616C0 + (DualScreen_IsDrawingHud() ? 10.0f : 0.0f);
+        temp1 = DualScreen_IsDrawingHud() ? 169.0f : 52.0f;
         temp2 = sp3C + 5.0f;
         temp3 = temp1 + 3.0f;
         temp4 = sp3C + 6.0f;
@@ -3258,7 +3262,8 @@ void HUD_DrawBossHealth(void) {
         if ((D_801616C4 >= 0.1f) && (D_801616C0 >= 25.0f)) {
             RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
-            Lib_TextureRect_CI8(&gMasterDisp, D_10129C0, D_1013090, 16, 109, temp4, temp5, 1.0f, D_801616C4);
+            Lib_TextureRect_CI8(&gMasterDisp, D_10129C0, D_1013090, 16, 109, temp4, temp5, 1.0f,
+                                D_801616C4 * barScale);
         }
 
         RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
@@ -3279,11 +3284,12 @@ void HUD_DrawBossHealth(void) {
 
         if (D_801616C4 >= 0.88f) {
             temp6 = sp3C + 8.0f;
-            temp7 = 101.0f - ((2200.0f / 69.0f) * D_801616C8) + temp1;
+            temp7 = temp5 + (91.0f - ((2200.0f / 69.0f) * D_801616C8)) * barScale;
             temp6 = OTRGetRectDimensionFromLeftEdgeOverride(temp6);
             if (D_801616C8 > 0.0f) {
                 // LTODO: FIX BOSS BAR
-                Lib_TextureRect_RGBA16(&gMasterDisp, D_Tex_800D99F8, 32, 32, temp6 + 0.5f, temp7, 0.2f, D_801616C8);
+                Lib_TextureRect_RGBA16(&gMasterDisp, D_Tex_800D99F8, 32, 32, temp6 + 0.5f, temp7, 0.2f,
+                                     D_801616C8 * barScale);
             }
         }
     } else {
@@ -3351,8 +3357,8 @@ void HUD_DrawCountdown(s32* countdown, f32 scale) {
     }
 
     if (gPlayState != PLAY_PAUSE) {
-        HUD_DisplayCountdown(DualScreen_IsDrawingHud() ? 148.0f : 176.0f,
-                             DualScreen_IsDrawingHud() ? 75.0f : 22.0f, countdown, scale);
+        HUD_DisplayCountdown(DualScreen_IsDrawingHud() ? 222.0f : 176.0f,
+                             DualScreen_IsDrawingHud() ? 176.0f : 22.0f, countdown, scale);
     }
 }
 
@@ -3673,24 +3679,23 @@ void HUD_VS_Radar(void) {
 }
 
 // Use the game's message-window texture and font to group the original
-// instruments. The middle of the panel is reserved for contextual radar and boss information.
+// instruments in three columns, with the extended shield able to grow rightward.
 static void HUD_InstrumentPanel_Draw(void) {
     RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 44, 65, 140, 120);
-    HUD_MsgWindowBg_Draw(10.0f, 7.0f, 290.0f / 24.0f, 66.0f / 17.0f);
-    HUD_MsgWindowBg_Draw(10.0f, 79.0f, 82.0f / 24.0f, 75.0f / 17.0f);
+    HUD_MsgWindowBg_Draw(10.0f, 7.0f, 290.0f / 24.0f, 69.0f / 17.0f);
     RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 190, 215, 255, 255);
     Graphics_DisplaySmallText(20, 10, 1.0f, 1.0f, "SHIELD");
     if (gLevelMode != LEVELMODE_TURRET) {
-        Graphics_DisplaySmallText(20, 41, 1.0f, 1.0f, "BOOST");
-        Graphics_DisplaySmallText(168, 44, 1.0f, 1.0f, "BOMBS");
+        Graphics_DisplaySmallText(20, 43, 1.0f, 1.0f, "BOOST");
+        Graphics_DisplaySmallText(233, 43, 1.0f, 1.0f, "BOMBS");
     }
     if (gCurrentLevel != LEVEL_TRAINING) {
-        Graphics_DisplaySmallText(168, 24, 1.0f, 1.0f, "LIVES");
+        Graphics_DisplaySmallText(233, 10, 1.0f, 1.0f, "LIVES");
     }
-    Graphics_DisplaySmallText(20, 82, 1.0f, 1.0f, "HITS");
-    Graphics_DisplaySmallText(20, 121, 1.0f, 1.0f, "RINGS");
+    Graphics_DisplaySmallText(140, 10, 1.0f, 1.0f, "HITS");
+    Graphics_DisplaySmallText(140, 43, 1.0f, 1.0f, "RINGS");
 }
 
 void HUD_SinglePlayer(void) {
@@ -3707,14 +3712,14 @@ void HUD_SinglePlayer(void) {
     if ((gLevelMode != LEVELMODE_TURRET) && (D_hud_80161708 != 0)) {
         CALL_CANCELLABLE_EVENT(DrawBoostGaugeHUDEvent) {
             if (DualScreen_IsDrawingHud()) {
-                HUD_BoostGauge_Draw(20.0f, 52.0f);
+                HUD_BoostGauge_Draw(20.0f, 54.0f);
             } else {
                 HUD_BoostGauge_Draw(246.0f, 28.0f);
             }
         }
         CALL_CANCELLABLE_EVENT(DrawBombCounterHUDEvent) {
-            HUD_BombCounter_Draw(DualScreen_IsDrawingHud() ? 214.0f : 250.0f,
-                                 DualScreen_IsDrawingHud() ? 42.0f : 38.0f);
+            HUD_BombCounter_Draw(DualScreen_IsDrawingHud() ? 233.0f : 250.0f,
+                                 DualScreen_IsDrawingHud() ? 54.0f : 38.0f);
         }
     }
 
@@ -3724,12 +3729,13 @@ void HUD_SinglePlayer(void) {
 
     if (D_hud_80161708 != 0) {
         CALL_CANCELLABLE_EVENT(DrawGoldRingsHUDEvent) {
-            HUD_Shield_GoldRings_Score(DualScreen_IsDrawingHud() ? 21.0f : 24.0f,
-                                       DualScreen_IsDrawingHud() ? 90.0f : 30.0f);
+            HUD_Shield_GoldRings_Score(DualScreen_IsDrawingHud() ? 141.0f : 24.0f,
+                                       DualScreen_IsDrawingHud() ? 15.0f : 30.0f);
         }
         CALL_CANCELLABLE_EVENT(DrawLivesCounterHUDEvent) {
             if (gCurrentLevel != LEVEL_TRAINING) {
-                HUD_LivesCount2_Draw(DualScreen_IsDrawingHud() ? 216.0f : 248.0f, 11.0f, gLifeCount[gPlayerNum]);
+                HUD_LivesCount2_Draw(DualScreen_IsDrawingHud() ? 232.0f : 248.0f,
+                                     DualScreen_IsDrawingHud() ? 14.0f : 11.0f, gLifeCount[gPlayerNum]);
             }
         }
     }

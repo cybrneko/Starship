@@ -35,9 +35,10 @@ bool hudPaused = false;
 float savedAspect = HudAspect;
 std::array<uint8_t, HudPixelWidth * HudPixelHeight * 4> pixels;
 std::chrono::steady_clock::time_point nextPresentation;
-// Texture rectangles use the entire framebuffer directly. Perspective HUD
-// models retain their original 320x240 viewport at the top of the panel.
+// Texture rectangles use the entire framebuffer directly. The radar models
+// use a bottom-aligned 320x240 viewport so their marks can reach the lower edge.
 Vp perspectiveViewport = { { { 640, 480, G_MAXZ / 2, 0 }, { 640, (HudHeight - 120) * 4, G_MAXZ / 2, 0 } } };
+Vp radarViewport = { { { 640, 480, G_MAXZ / 2, 0 }, { 640, (HudHeight - 120 - DUAL_RADAR_VIEWPORT_OFFSET) * 4, G_MAXZ / 2, 0 } } };
 Vp orthoViewport = { { { 640, HudHeight * 2, G_MAXZ / 2, 0 }, { 640, HudHeight * 2, G_MAXZ / 2, 0 } } };
 }
 
@@ -63,6 +64,12 @@ extern "C" void DualScreen_SetViewport(Gfx** displayList, int orthographic) {
     if (drawingHud) {
         Vp* viewport = orthographic ? &orthoViewport : &perspectiveViewport;
         gSPViewport((*displayList)++, viewport);
+    }
+}
+
+extern "C" void DualScreen_SetRadarViewport(Gfx** displayList) {
+    if (drawingHud) {
+        gSPViewport((*displayList)++, &radarViewport);
     }
 }
 

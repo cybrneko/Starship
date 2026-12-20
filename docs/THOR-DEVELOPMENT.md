@@ -160,6 +160,9 @@ coordinates, rendered at 620x540 pixels and scaled exactly 2x to the
 Thor's 1240x1080 screen. Original 1.5x HUD assets use three render
 pixels per texel. Original 2D coordinates use logical space while the
 renderer scopes perspective HUD models to an aligned 320x240 viewport.
+The bottom-centered radar uses a separate bottom-aligned 320x240
+viewport for its projected markers, allowing them to reach the bottom
+of the HUD framebuffer while retaining the original camera projection.
 The orthographic HUD projection covers the full height. The gameplay
 aspect ratio is restored after each display-list scope. Original textures,
 fonts, models, bars, digits and animation functions render the instrument
@@ -167,9 +170,13 @@ panel. Radio portraits, dialogue, teammate shield gauges, wrench and
 static effects share the same bottom group. The radar uses its original
 frame and marks with a shared larger layout transform. The instrument
 section uses Starship's original message-window texture and font.
+Its three columns group shield/boost, hits/rings and lives/bombs. The
+radio retains its existing scale immediately below that strip. The
+radar is horizontally centered underneath, and the boss gauge and
+countdown have their own spaces beside it.
 The player shield and radio teammate health bar account for the
-transparent margins of the original shield cap. Shield, boost, hits
-and rings share a visible left alignment, and the radio typewriter
+transparent margins of the original shield cap. Each of the three
+instrument columns shares a visible left alignment, and the radio typewriter
 maintains fractional glyph positions through display-list generation.
 
 `GameEngine::RunCommands` replays original display lists for interpolated
@@ -301,6 +308,11 @@ also available.
   planets (123 and 77 hits), 200 total hits, five lives, seven saved
   rings, single lasers, and the damaged teammates' shield values.
   Relaunching resumed Katina through its original introduction.
+  The next layout revision integrated hits and rings into the top strip
+  and aligned the outer counters' visible edges. A native paused Katina
+  capture verified all three columns, the original radio portrait and
+  dialogue directly below, and the centered radar with its projected
+  team and enemy marks visible across the lower part of its frame.
 - Steam exits previously showed `double free or corruption (!prev)`.
   Signal handling now defers SIGTERM, SIGINT and SIGQUIT to the main
   loop, joins the audio thread and uses matching `delete[]` for the
