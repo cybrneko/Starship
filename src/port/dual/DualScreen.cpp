@@ -50,18 +50,13 @@ extern "C" int DualScreen_Begin(Gfx** displayList) {
     savedAspect = interpreter->mCurDimensions.aspect_ratio;
     interpreter->mCurDimensions.aspect_ratio = HudAspect;
     drawingHud = true;
-    gsSPSetFB((*displayList)++, framebuffer);
+    Gfx* select = (*displayList)++;
+    gsSPSetFB(select, framebuffer);
+    // Our pinned interpreter uses bit 0 of this command to clear color.
+    if (!hudUsed) select->words.w0 |= 1;
     Game_InitViewport(displayList, 1, 0);
     gDPPipeSync((*displayList)++);
     gDPSetScissor((*displayList)++, G_SC_NON_INTERLACE, 0, 0, HudWidth, HudHeight);
-    if (!hudUsed) {
-        gDPSetCycleType((*displayList)++, G_CYC_FILL);
-        gDPSetRenderMode((*displayList)++, G_RM_NOOP, G_RM_NOOP2);
-        gDPSetFillColor((*displayList)++, 0);
-        gDPFillRectangle((*displayList)++, 0, 0, HudWidth - 1, HudHeight - 1);
-        gDPPipeSync((*displayList)++);
-        gDPSetCycleType((*displayList)++, G_CYC_1CYCLE);
-    }
     hudUsed = true;
     return true;
 }
@@ -103,13 +98,26 @@ void DualScreen_Present() {
     if (hudUsed && now >= nextPresentation) {
         // The interpreter has finished and flushed the original HUD display list.
         // Offscreen OpenGL targets are inverted by Fast3D, so the first readback row is the top.
+        auto readStart = std::chrono::steady_clock::now();
         api->ReadFramebufferToCPU(framebuffer, HudWidth, HudHeight, pixels.data());
         static bool reported = false;
-        if (!reported) {
+        static unsigned samples = 0, changed = 0;
+        static uint64_t previousHash = 0;
+        static double readTimeMs = 0;
+        uint64_t hash = 14695981039346656037ull;
+        for (uint16_t pixel : pixels) hash = (hash ^ pixel) * 1099511628211ull;
+        changed += hash != previousHash;
+        previousHash = hash;
+        samples++;
+        readTimeMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - readStart).count();
+        if (!reported || samples >= 60) {
             size_t colored = 0;
             for (auto pixel : pixels) if (pixel & 0xfffe) colored++;
-            fprintf(stderr, "Starship: first HUD readback, %zu non-black pixels\n", colored);
+            fprintf(stderr, "Starship: HUD readbacks=%u changed=%u non-black=%zu mean=%.2fms\n",
+                    samples, changed, colored, readTimeMs / samples);
             reported = true;
+            samples = changed = 0;
+            readTimeMs = 0;
         }
         bottom->Present(pixels.data(), HudWidth, HudHeight);
         lastFrameHadHud = true;

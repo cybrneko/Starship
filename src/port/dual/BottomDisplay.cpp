@@ -35,11 +35,13 @@ struct BottomDisplay::Connection {
     wl_shm_pool* pool = nullptr;
     wl_callback* callback = nullptr;
     uint32_t* mapping = nullptr;
-    std::array<Buffer, 2> buffers{};
+    std::array<Buffer, 3> buffers{};
     int width = 0, height = 0;
     int pendingWidth = 0, pendingHeight = 0;
     bool configured = false, presented = false, failed = false;
     Clock::time_point deadline = Clock::now() + std::chrono::seconds(3);
+    Clock::time_point lastRelease = Clock::now();
+    uint64_t submitted = 0, completed = 0, released = 0;
 
     static void Global(void* data, wl_registry* registry, uint32_t id, const char* interface, uint32_t) {
         auto& c = *static_cast<Connection*>(data);
@@ -192,14 +194,23 @@ struct BottomDisplay::Connection {
                                                   width, height, width * 4, WL_SHM_FORMAT_XRGB8888);
         static const wl_buffer_listener bufferListener = { [](void* data, wl_buffer* handle) {
             wl_buffer_destroy(handle);
-            static_cast<Buffer*>(data)->handle = nullptr;
+            auto& c = *static_cast<Connection*>(data);
+            for (auto& slot : c.buffers) {
+                if (slot.handle == handle) {
+                    slot.handle = nullptr;
+                    c.lastRelease = Clock::now();
+                    c.released++;
+                    break;
+                }
+            }
         } };
-        wl_buffer_add_listener(buffer->handle, &bufferListener, buffer);
+        wl_buffer_add_listener(buffer->handle, &bufferListener, this);
         callback = wl_surface_frame(surface);
         static const wl_callback_listener frameListener = { [](void* data, wl_callback* callback, uint32_t) {
             auto& c = *static_cast<Connection*>(data);
             wl_callback_destroy(callback);
             c.callback = nullptr;
+            c.completed++;
             if (!c.presented) fprintf(stderr, "Starship: secondary screen ready (%dx%d)\n", c.width, c.height);
             c.presented = true;
         } };
@@ -208,6 +219,7 @@ struct BottomDisplay::Connection {
         wl_surface_attach(surface, buffer->handle, 0, 0);
         wl_surface_damage(surface, 0, 0, width, height);
         wl_surface_commit(surface);
+        submitted++;
     }
 
     void Poll() {
@@ -225,6 +237,11 @@ struct BottomDisplay::Connection {
             Present(nullptr, 0, 0);
         }
         if ((!presented || callback) && Clock::now() >= deadline) failed = true;
+        if (presented && !callback && !Available() && Clock::now() - lastRelease > std::chrono::seconds(3)) {
+            fprintf(stderr, "Starship: secondary buffers stalled (%llu submitted, %llu callbacks, %llu releases)\n",
+                    (unsigned long long)submitted, (unsigned long long)completed, (unsigned long long)released);
+            failed = true;
+        }
         if (wl_display_flush(display) < 0 && errno != EAGAIN) failed = true;
     }
 };

@@ -1,0 +1,8 @@
+diff --git a/src/graphic/Fast3D/interpreter.cpp b/src/graphic/Fast3D/interpreter.cpp
+index 607909ec..4812b85f 100644
+--- a/src/graphic/Fast3D/interpreter.cpp
++++ b/src/graphic/Fast3D/interpreter.cpp
+@@ -3461,0 +3462,3 @@ bool gfx_set_fb_handler_custom(F3DGfx** cmd0) {
++        if (cmd->words.w0 & 1) {
++            gfx->mRapi->ClearFramebuffer(true, false);
++        }
