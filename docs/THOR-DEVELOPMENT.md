@@ -173,7 +173,14 @@ section uses Starship's original message-window texture and font.
 Its three columns group shield/boost, hits/rings and lives/bombs. The
 radio retains its existing scale immediately below that strip. The
 radar is horizontally centered underneath, and the boss gauge and
-countdown have their own spaces beside it.
+countdown have their own spaces beside it. A small lower-right
+device-status readout uses the original small text font and boost gauge
+textures to show local 24-hour time, battery percentage (PCT), and a
+green CHG or FULL indication. SDL's native power API supplies the
+battery data, sampled every two seconds. The readout remains separate
+from the gameplay boost-meter state. When paused, only the rendered
+status area is refreshed on a changed value, retaining the last
+complete gameplay HUD elsewhere.
 The background uses the original 16x32 RGBA16 Arwing switch-bank
 material, `ast_arwing/D_arwing_30147E8`. The player's extracted
 `aAwCockpitViewDL` was inspected to confirm that it directly references
@@ -338,6 +345,21 @@ also available.
   so the final version draws a single symmetrical switch bank. The
   native build and Katina capture confirmed that the panel filled the
   lower display, and the user approved the appearance on Ariadne.
+  An independent native SDL power probe reported the same 93 percent
+  as Ariadne's system battery interface. The device-status revision
+  built and launched in Katina. The capture showed 15:57 and 92 PCT,
+  matching the system clock and capacity, and the user approved the
+  readout's appearance. The user also plugged in the charger and
+  confirmed that the bar turned green and displayed CHG.
+  The first pause-refresh implementation exposed a framebuffer ordering
+  issue because HUD_Draw restores the primary target before drawing the
+  original pause menu. The readout was moved before HUD_Draw, ensuring
+  that each status refresh remains on the lower framebuffer.
+  The corrected native build was paused across the 16:01 to 16:02
+  minute transition. The 1240x1080 lower-display captures differed by
+  412 pixels, entirely within the changed final clock digit. Every
+  pixel outside the device-status region was identical, and the
+  original pause menu remained on the upper display.
 - Steam exits previously showed `double free or corruption (!prev)`.
   Signal handling now defers SIGTERM, SIGINT and SIGQUIT to the main
   loop, joins the audio thread and uses matching `delete[]` for the

@@ -9,6 +9,20 @@
 #define DUAL_RADIO_BOX_X 84
 #define DUAL_RADIO_NAME_Y 85
 #define DUAL_RADIO_TEAM_Y 78
+#define DUAL_STATUS_LEFT 214
+#define DUAL_STATUS_TOP 235
+
+typedef enum {
+    DUAL_BATTERY_NORMAL,
+    DUAL_BATTERY_CHARGING,
+    DUAL_BATTERY_FULL,
+} DualScreenBatteryState;
+
+typedef struct {
+    char clockText[6];
+    int batteryPercent;
+    DualScreenBatteryState batteryState;
+} DualScreenDeviceStatus;
 
 #ifdef __cplusplus
 extern "C" {
@@ -24,6 +38,8 @@ int DualScreen_IsDrawingHud(void);
 float DualScreen_UIScale(void);
 void DualScreen_SetViewport(Gfx** displayList, int orthographic);
 void DualScreen_SetRadarViewport(Gfx** displayList);
+const DualScreenDeviceStatus* DualScreen_GetDeviceStatus(void);
+void DualScreen_DrawDeviceStatus(void);
 
 #ifdef __cplusplus
 }

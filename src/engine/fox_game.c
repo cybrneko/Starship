@@ -602,6 +602,8 @@ void Game_Update(void) {
                 hudPass = redirectHud && DualScreen_Begin(&gMasterDisp);
                 if (hudPass) {
                     Game_DrawCockpitBackground();
+                    // HUD_Draw can restore the primary framebuffer for the pause menu.
+                    DualScreen_DrawDeviceStatus();
                 }
                 Radio_Draw();
                 if (gShowHud) {

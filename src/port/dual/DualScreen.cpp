@@ -11,6 +11,7 @@
 #include <cstring>
 #include <memory>
 #include <chrono>
+#include <ctime>
 #include <filesystem>
 #include <cstdio>
 
@@ -35,6 +36,10 @@ bool hudPaused = false;
 float savedAspect = HudAspect;
 std::array<uint8_t, HudPixelWidth * HudPixelHeight * 4> pixels;
 std::chrono::steady_clock::time_point nextPresentation;
+std::chrono::steady_clock::time_point nextDevicePoll;
+DualScreenDeviceStatus deviceStatus = { "--:--", -1, DUAL_BATTERY_NORMAL };
+uint64_t deviceStatusRevision = 0;
+uint64_t presentedDeviceStatusRevision = 0;
 // Texture rectangles use the entire framebuffer directly. The radar models
 // use a bottom-aligned 320x240 viewport so their marks can reach the lower edge.
 Vp perspectiveViewport = { { { 640, 480, G_MAXZ / 2, 0 }, { 640, (HudHeight - 120) * 4, G_MAXZ / 2, 0 } } };
@@ -58,6 +63,39 @@ extern "C" int DualScreen_IsDrawingHud() {
 
 extern "C" float DualScreen_UIScale() {
     return drawingHud ? 1.5f : 1.0f;
+}
+
+extern "C" const DualScreenDeviceStatus* DualScreen_GetDeviceStatus() {
+    const auto now = std::chrono::steady_clock::now();
+    if (now < nextDevicePoll) return &deviceStatus;
+    nextDevicePoll = now + std::chrono::seconds(2);
+
+    DualScreenDeviceStatus updated = { "--:--", -1, DUAL_BATTERY_NORMAL };
+    const std::time_t wallClock = std::time(nullptr);
+#ifdef __linux__
+    std::tm localTime{};
+    if (localtime_r(&wallClock, &localTime)) {
+        std::strftime(updated.clockText, sizeof(updated.clockText), "%H:%M", &localTime);
+    }
+#else
+    if (const auto* localTime = std::localtime(&wallClock)) {
+        std::strftime(updated.clockText, sizeof(updated.clockText), "%H:%M", localTime);
+    }
+#endif
+
+    int percent = -1;
+    const SDL_PowerState state = SDL_GetPowerInfo(nullptr, &percent);
+    if (state != SDL_POWERSTATE_NO_BATTERY && percent >= 0 && percent <= 100) {
+        updated.batteryPercent = percent;
+        if (state == SDL_POWERSTATE_CHARGING) updated.batteryState = DUAL_BATTERY_CHARGING;
+        if (state == SDL_POWERSTATE_CHARGED) updated.batteryState = DUAL_BATTERY_FULL;
+    }
+    if (std::strcmp(updated.clockText, deviceStatus.clockText) != 0 ||
+        updated.batteryPercent != deviceStatus.batteryPercent || updated.batteryState != deviceStatus.batteryState) {
+        deviceStatus = updated;
+        deviceStatusRevision++;
+    }
+    return &deviceStatus;
 }
 
 extern "C" void DualScreen_SetViewport(Gfx** displayList, int orthographic) {
@@ -133,18 +171,32 @@ void DualScreen_Present() {
         return;
     }
     if (!bottom->CanPresent()) return;
-    // Keep the last presented gameplay frame stable during pause. The
-    // original HUD functions still run, with their commands offscreen.
-    if (hudUsed && hudPaused && lastFrameHadHud) return;
+    // Preserve the last gameplay instruments while paused, refreshing
+    // only the independently rendered device status when its values change.
+    const bool refreshPausedStatus = hudUsed && hudPaused && lastFrameHadHud;
+    if (refreshPausedStatus && presentedDeviceStatusRevision == deviceStatusRevision) return;
     auto now = std::chrono::steady_clock::now();
     if (hudUsed && now >= nextPresentation) {
         // The interpreter has finished and flushed the original HUD display list.
         // Offscreen OpenGL targets are inverted by Fast3D, so the first readback row is the top.
         auto readStart = std::chrono::steady_clock::now();
-        if (!api->ReadFramebufferRGBA8(framebuffer, HudPixelWidth, HudPixelHeight, pixels.data())) {
+        uint8_t* readback = pixels.data();
+        if (refreshPausedStatus) {
+            static std::array<uint8_t, HudPixelWidth * HudPixelHeight * 4> pausedPixels;
+            readback = pausedPixels.data();
+        }
+        if (!api->ReadFramebufferRGBA8(framebuffer, HudPixelWidth, HudPixelHeight, readback)) {
             fprintf(stderr, "Starship: HUD readback failed, using the primary HUD\n");
             bottom.reset();
             return;
+        }
+        if (refreshPausedStatus) {
+            constexpr int left = DUAL_STATUS_LEFT * 2;
+            constexpr int top = DUAL_STATUS_TOP * 2;
+            for (int y = top; y < HudPixelHeight; y++) {
+                const size_t offset = (size_t(y) * HudPixelWidth + left) * 4;
+                std::memcpy(pixels.data() + offset, readback + offset, (HudPixelWidth - left) * 4);
+            }
         }
         static bool reported = false;
         static const bool diagnostics = std::getenv("STARSHIP_DUAL_DIAGNOSTICS") != nullptr;
@@ -172,6 +224,7 @@ void DualScreen_Present() {
         }
         bottom->Present(pixels.data(), HudPixelWidth, HudPixelHeight);
         lastFrameHadHud = true;
+        presentedDeviceStatusRevision = deviceStatusRevision;
         nextPresentation = now + std::chrono::milliseconds(33);
     } else if (!hudUsed && lastFrameHadHud) {
         bottom->Present(nullptr, 0, 0);

@@ -5,6 +5,8 @@
 #include "port/hooks/Events.h"
 #include "port/mods/PortEnhancements.h"
 #include "port/dual/DualScreen.h"
+#include <stdio.h>
+#include <string.h>
 
 Vec3f D_801616A0;
 Vec3f D_801616B0;
@@ -3676,6 +3678,57 @@ void HUD_BombCounter_Draw(f32 x, f32 y) {
 
 void HUD_VS_Radar(void) {
     HUD_Radar();
+}
+
+void DualScreen_DrawDeviceStatus(void) {
+    const DualScreenDeviceStatus* status = DualScreen_GetDeviceStatus();
+    const f32 textScale = 0.75f;
+    char clockText[6];
+    char batteryText[12];
+    s32 textX;
+
+    // Keep the small readout within the bottom-right margin, below the
+    // original countdown and incoming-radio indicators.
+    RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
+    gDPSetPrimColor(gMasterDisp++, 0, 0, 30, 42, 80, 150);
+    HUD_MsgWindowBg_Draw(216.0f, 236.0f, 84.0f / 24.0f, 30.0f / 17.0f);
+
+    RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
+    gDPSetPrimColor(gMasterDisp++, 0, 0, 190, 215, 255, 255);
+    memcpy(clockText, status->clockText, sizeof(clockText));
+    textX = 298 - (s32) (Graphics_GetSmallTextWidth(clockText) * textScale);
+    Graphics_DisplaySmallText(textX, 239, textScale, textScale, clockText);
+
+    if (status->batteryPercent < 0) {
+        return;
+    }
+
+    if (status->batteryState == DUAL_BATTERY_CHARGING || status->batteryState == DUAL_BATTERY_FULL) {
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 110, 255, 150, 255);
+        Graphics_DisplaySmallText(219, 239, textScale, textScale,
+                                  status->batteryState == DUAL_BATTERY_CHARGING ? "CHG" : "FULL");
+    }
+
+    // Reuse the original boost bar texture and frame without invoking any
+    // of the gameplay boost-meter state changes.
+    RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
+    if (status->batteryState == DUAL_BATTERY_CHARGING) {
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 100, 255, 140, 255);
+    } else {
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 225, 225, 255, 255);
+    }
+    if (status->batteryPercent > 0) {
+        TextureRect_CI8_2(&gMasterDisp, aBoostGaugeCoolTex, aBoostGaugeCoolTLUT, 40, 5, 221.3f, 253.5f,
+                          0.65f, 0.75f, 40.0f * status->batteryPercent / 100.0f, 5.0f);
+    }
+    RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
+    gDPSetPrimColor(gMasterDisp++, 0, 0, 190, 215, 255, 255);
+    HUD_BoostGaugeFrame_Draw(220.0f, 252.0f, 0.65f, 0.75f);
+
+    // The game's small font has no percent glyph.
+    snprintf(batteryText, sizeof(batteryText), "%d PCT", status->batteryPercent);
+    textX = 298 - (s32) (Graphics_GetSmallTextWidth(batteryText) * textScale);
+    Graphics_DisplaySmallText(textX, 252, textScale, textScale, batteryText);
 }
 
 // Use the game's message-window texture and font to group the original
