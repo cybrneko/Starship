@@ -43,6 +43,7 @@ void PlayerShot_DrawAll(void);
 
 // fox_bg
 void Background_DrawStarfield(void);
+void Background_DrawIdleStarfield(void);
 void Background_DrawPartialStarfield(s32, s32);
 void Background_DrawBackdrop(void);
 void Background_DrawSun(void);

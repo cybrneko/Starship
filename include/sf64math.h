@@ -74,6 +74,7 @@ void Rand_Init(void);
 f32 Rand_ZeroOne(void);
 void Rand_SetSeed(s32 seed1, s32 seed2, s32 seed3);
 f32 Rand_ZeroOneSeeded(void);
+f32 Rand_ZeroOneSeededState(s32* seed1, s32* seed2, s32* seed3);
 f32 Math_Atan2F(f32 y, f32 x);
 f32 Math_Atan2F_XY(f32 x, f32 y);
 f32 Math_Atan2F_XYAlt(f32 x, f32 y);

@@ -37,6 +37,8 @@ void DualScreen_SetPaused(int paused);
 int DualScreen_IsAvailable(void);
 // Append a target switch to the deferred display list. Return true if redirected.
 int DualScreen_Begin(Gfx** displayList);
+// Draw the idle panel only when no other lower-display content is active.
+int DualScreen_BeginIdle(Gfx** displayList);
 void DualScreen_End(Gfx** displayList);
 int DualScreen_IsDrawingHud(void);
 float DualScreen_UIScale(void);

@@ -5,6 +5,7 @@
 #include "sf64dma.h"
 #include "assets/ast_logo.h"
 #include "assets/ast_arwing.h"
+#include "assets/ast_great_fox.h"
 #include "mods.h"
 #include "port/interpolation/FrameInterpolation.h"
 #include "port/hooks/list/EngineEvent.h"
@@ -367,6 +368,48 @@ static void Game_DrawCockpitBackground(void) {
                             G_TX_RENDERTILE, 0, 0, 32 * 1024 / DUAL_HUD_WIDTH, 32 * 1024 / DUAL_HUD_HEIGHT);
 }
 
+static void Game_DrawIdlePanel(void) {
+    static u16 emblemMask[64 * 32];
+    static bool maskReady = false;
+    const f32 emblemScale = 3.0f;
+
+    if (!DualScreen_BeginIdle(&gMasterDisp)) {
+        return;
+    }
+
+    Matrix_Push(&gGfxMatrix);
+    Background_DrawIdleStarfield();
+    Matrix_Pop(&gGfxMatrix);
+
+    if (!maskReady) {
+        const u8* texture = LOAD_ASSET(D_GREAT_FOX_E009CB0);
+        if (texture != NULL) {
+            u8* mask = (u8*) emblemMask;
+            // The emblem is red on a nearly neutral hull. Extract its
+            // chroma into an intensity/alpha texture, retaining its edges.
+            for (s32 i = 0; i < ARRAY_COUNT(emblemMask); i++) {
+                u16 color = (texture[i * 2] << 8) | texture[i * 2 + 1];
+                s32 red = (color >> 11) & 31;
+                s32 green = (color >> 6) & 31;
+                s32 blue = (color >> 1) & 31;
+                s32 chroma = red - MAX(green, blue);
+                mask[i * 2] = 255;
+                mask[i * 2 + 1] = MIN(MAX(chroma, 0), 18) * 255 / 18;
+            }
+            maskReady = true;
+        }
+    }
+
+    if (maskReady) {
+        RCP_SetupDL(&gMasterDisp, SETUPDL_83_OPTIONAL);
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 18, 1, 3, 255);
+        Lib_TextureRect_IA16(&gMasterDisp, emblemMask, 64, 32,
+                             (DUAL_HUD_WIDTH - 64.0f * emblemScale) / 2.0f,
+                             (DUAL_HUD_HEIGHT - 32.0f * emblemScale) / 2.0f, emblemScale, emblemScale);
+    }
+    DualScreen_End(&gMasterDisp);
+}
+
 void Game_Update(void) {
     s32 i;
     u8 partialFill;
@@ -382,6 +425,7 @@ void Game_Update(void) {
     Game_SetGameState();
     if (gGameStandby) {
         Game_InitStandbyDL(&gUnkDisp1);
+        Game_DrawIdlePanel();
         gGameStandby = false;
         return;
     }
@@ -667,6 +711,7 @@ void Game_Update(void) {
 
 		gLastPathTexScroll = gPathTexScroll;
     }
+    Game_DrawIdlePanel();
 }
 
 #if MODS_FPS_COUNTER == 1

@@ -216,6 +216,19 @@ point at the original distance of 3375 game units, with the original orientation
 and camera controls. The mission travel animation returns to that
 overview. Single-screen map entry uses the original camera parameters.
 
+When no gameplay or map status is being drawn, `Game_DrawIdlePanel`
+draws a stationary view of the original menu starfield. It uses the
+same star generator and colors as the menu, with local copies of the
+original seeds and fixed camera offsets, so it can draw before the
+first scene loads and stays independent of gameplay and camera state.
+The centered emblem is derived at runtime
+from the original 64x32 red fox texture (`D_GREAT_FOX_E009CB0`) in the
+player's archive. Its red chroma supplies the alpha mask, leaving one
+continuous starfield behind the emblem. The idle image is submitted
+once per idle transition. Normal HUD and map passes replace it using
+the existing framebuffer and presenter, and no extracted texture is
+stored in the repository.
+
 `GameEngine::RunCommands` replays original display lists for interpolated
 frames. `DualScreen_Present` runs after a successful interpreted frame,
 limited to at most roughly 30 readbacks per second. It reads only the
@@ -368,6 +381,18 @@ the original direct Venom transition. A Z shortcut is also available.
   and 51.3 lower submissions per second at 4.39 ms mean cost, but the user
   reported audio crackling. At the user's request, the original paced
   presentation path was restored. The starfield remains on both screens.
+- The initial idle Great Fox hull panel was tested on the physical title screen.
+  The user approved the centered emblem and requested a substantially
+  darker hull with stronger contrast. The experimental color combiner subtracted
+  the hull's bright base before tinting the remaining panel details, and
+  the emblem uses a muted red. The user verified that Continue Campaign
+  replaces the idle panel with the original map status and starfield.
+  The user then requested a fixed menu-style starfield instead of the
+  hull background. The native starfield idle build showed the centered
+  emblem and original star colors on the 1240x1080 display. Captures
+  taken three seconds apart had identical SHA-256 hashes, confirming
+  that the idle scene remained stationary while the upper title sequence
+  continued.
 - A fullscreen 1920x1080 Sector Y pause capture showed the game and
   original pause menu on the upper screen and the enlarged HUD frozen
   on the 1240x1080 lower display. The user liked the radio size and
