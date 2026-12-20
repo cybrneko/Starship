@@ -13,7 +13,7 @@ using nlohmann::json;
 namespace fs = std::filesystem;
 
 namespace {
-constexpr int FormatVersion = 1;
+constexpr int FormatVersion = 2;
 constexpr size_t MaxFileSize = 64 * 1024;
 
 fs::path CheckpointPath() {
@@ -48,11 +48,14 @@ json Encode(const CampaignCheckpoint& c) {
         { "previous_saved_team_shields", c.previousSavedTeamShields }, { "retry_team_shields", c.retryTeamShields },
         { "star_wolf_alive", c.starWolfAlive }, { "saved_star_wolf_alive", c.savedStarWolfAlive },
         { "level_clear_status", c.cleared }, { "path_status", c.pathStatus },
+        { "map_selection", c.mapSelection.available },
+        { "previous_mission_status", c.mapSelection.previousMissionStatus },
+        { "alternate_route", c.mapSelection.alternateRoute },
     };
 }
 
 CampaignCheckpoint Decode(const json& data) {
-    Int(data.at("version"), FormatVersion, FormatVersion);
+    const int version = Int(data.at("version"), 1, FormatVersion);
     CampaignCheckpoint c{};
     c.level = Int(data.at("level"), 0, 19);
     c.mission = Int(data.at("mission"), 0, 6);
@@ -77,6 +80,11 @@ CampaignCheckpoint Decode(const json& data) {
     ReadArray(data.at("saved_star_wolf_alive"), c.savedStarWolfAlive, 0, 1);
     ReadArray(data.at("level_clear_status"), c.cleared, 0, 2);
     ReadArray(data.at("path_status"), c.pathStatus, 0, 11);
+    if (version >= 2) {
+        c.mapSelection.available = Int(data.at("map_selection"), 0, 1);
+        c.mapSelection.previousMissionStatus = Int(data.at("previous_mission_status"), 0, 2);
+        c.mapSelection.alternateRoute = Int(data.at("alternate_route"), 0, 1);
+    }
     if (!Campaign_ValidateRoute(&c)) throw std::runtime_error("invalid campaign route");
     return c;
 }
@@ -124,7 +132,9 @@ extern "C" int32_t CampaignFile_Write(const CampaignCheckpoint* checkpoint) {
         if (!file) throw std::runtime_error("cannot write checkpoint");
 #endif
         fs::rename(temporary, path);
-        fprintf(stderr, "Starship: saved campaign mission %d (level %d)\n", checkpoint->mission + 1, checkpoint->level);
+        fprintf(stderr, "Starship: saved campaign %s mission %d (level %d)\n",
+                checkpoint->mapSelection.available ? "map before" : "start of",
+                checkpoint->mission + 1, checkpoint->level);
         return true;
     } catch (const std::exception& e) {
         std::error_code ec;

@@ -223,22 +223,30 @@ Wayland session using the same approach as the prior Divisi project.
 
 ## Campaign checkpoint behavior
 
-`campaign-checkpoint.json` is a separate version-1 JSON file in the
+`campaign-checkpoint.json` is a separate version-2 JSON file in the
 existing Starship user directory (`SHIP_HOME` when set, otherwise the
-upstream app-directory behavior). The original EEPROM data remains
+upstream app-directory behavior). Version-1 mission-start checkpoints
+are also accepted and upgraded when the next checkpoint is written.
+The original EEPROM data remains
 independent. Loading validates ranges, array lengths, campaign levels
 and the route using the original map path table. Malformed data is
 ignored and logged. Saving writes to a temporary file, flushes and
 renames it atomically. The user owns one campaign slot.
 
 A new campaign creates a Corneria checkpoint. After completing a stage,
-the player commits to the next route and the map's zoom/briefing entry
-saves the mission-start state, before `Play_Setup` normalizes saved team
-shields. Direct Bolse/Area 6 to Venom transitions save before the original
+`Map_Setup_Play` saves a map-selection checkpoint after the results and
+team status are finalized and the next default route is determined,
+before the map travel animation. Changing the selected course updates
+that checkpoint. Confirming the next course, entering the original
+zoom/briefing sequence or choosing Retry Course writes the mission-start
+state before `Play_Setup` normalizes saved team shields.
+Direct Bolse/Area 6 to Venom transitions save before the original
 `Game_SetGameState` mission setup. Smaller Venom phase transitions retain
-the final mission's start checkpoint. Quitting before the next route
-is confirmed returns to the last selected mission start. Quitting in
-flight restores the starting state of that mission, including lives,
+the final mission's start checkpoint. Quitting on the map before route
+confirmation preserves the completed mission and the selected next
+course, including the original route-change and retry options.
+Quitting in flight restores the confirmed mission start on the map,
+including lives,
 laser upgrades, bombs and rings as they existed at entry; ordinary
 mid-stage checkpoints and lost-life progress remain the live game's
 responsibility. Game over or campaign completion clears the active slot.
@@ -246,13 +254,18 @@ responsibility. Game over or campaign completion clears the active slot.
 The file contains the mission index and level, the route, mission hit
 counts and medals, team status and saved shield values, retry shield
 values, cumulative hits, lives, laser/bomb/ring state, difficulty,
-Great Fox and Star Wolf status, level-clear and map-path status. No
+Great Fox and Star Wolf status, level-clear and map-path status. A
+map-selection checkpoint also records the preceding mission outcome
+and alternate-course selection. No
 actors, pointers, transient render state, or raw memory layout is saved.
 Continue Campaign is selectable from the original Main Game card when a
-valid checkpoint exists. It restores the campaign through Map_Setup_Menu,
-Map_SetState_ZoomPlanet and the ordinary mission briefing/Play_Setup
-sequence, or the original direct Venom transition. A Z shortcut is
-also available.
+valid checkpoint exists, and both labels are centered using the
+original game's text-width calculation. It restores the normal
+interactive map through Map_Setup_Menu, rebuilding the visible route
+and upcoming planet. Mission-start checkpoints already have a confirmed
+course selected. Selecting Proceed or pressing A when a course is
+confirmed starts the ordinary mission briefing/Play_Setup sequence, or
+the original direct Venom transition. A Z shortcut is also available.
 
 ## Verified tests (2026-12-20)
 
@@ -288,6 +301,14 @@ also available.
   the round trip, unsupported version, negative lives, invalid route,
   wrong array length, out-of-range rings, truncated JSON, atomic rewrite
   and removal checks passed. The active player checkpoint was untouched.
+  A subsequent native test used the actual version-2 checkpoint source
+  and original route validator to verify version-1 loading, map-selection
+  save/load, Katina and Aquas branch choices, rejection of invalid
+  outcomes and routes, and preservation of the previous checkpoint on
+  a rejected write. The user confirmed that the existing Katina save
+  opened the restored interactive map, then proceeded to the mission.
+  The subsequent version-2 mission-start file preserved the earlier
+  200 total hits, five lives, and both mission results.
 - A fullscreen 1920x1080 Sector Y pause capture showed the game and
   original pause menu on the upper screen and the enlarged HUD frozen
   on the 1240x1080 lower display. The user liked the radio size and

@@ -3,6 +3,7 @@
 
 extern PlanetId Map_GetPlanetId(LevelId level);
 extern s32 Map_GetPathId(PlanetId start, PlanetId end);
+extern int32_t Map_ValidateCampaignSelection(PlanetId previous, PlanetId selected, MissionStatus status, int32_t alternate);
 
 static CampaignCheckpoint sCheckpoint;
 static bool sAvailable;
@@ -31,6 +32,12 @@ int32_t Campaign_ValidateRoute(const CampaignCheckpoint* c) {
             return false;
         }
     }
+    if (c->mapSelection.available &&
+        (c->mission == 0 || !Map_ValidateCampaignSelection(c->planets[c->mission - 1], c->planets[c->mission],
+                                                           c->mapSelection.previousMissionStatus,
+                                                           c->mapSelection.alternateRoute))) {
+        return false;
+    }
     return true;
 }
 
@@ -47,7 +54,7 @@ int32_t Campaign_RequestContinue(void) {
     return sContinue;
 }
 
-void Campaign_SaveMission(int32_t level) {
+static void Campaign_Save(int32_t level, CampaignMapSelection selection) {
     CampaignCheckpoint c = { 0 };
     if (!sActive || gVersusMode || gMissionNumber < 0 || gMissionNumber >= 7) return;
     c.level = level;
@@ -60,6 +67,7 @@ void Campaign_SaveMission(int32_t level) {
     c.lasers = gLaserStrength[0];
     c.savedRings = gSavedGoldRingCount[0];
     c.greatFoxIntact = !!gGreatFoxIntact;
+    c.mapSelection = selection;
     for (s32 i = 0; i < 7; i++) {
         c.planets[i] = gMissionPlanet[i];
         c.missionHits[i] = gMissionHitCount[i];
@@ -85,6 +93,15 @@ void Campaign_SaveMission(int32_t level) {
     }
 }
 
+void Campaign_SaveMission(int32_t level) {
+    Campaign_Save(level, (CampaignMapSelection) { 0 });
+}
+
+void Campaign_SaveMap(int32_t level, int32_t previousMissionStatus, int32_t alternateRoute) {
+    if (level == LEVEL_UNK_M1) return;
+    Campaign_Save(level, (CampaignMapSelection) { true, previousMissionStatus, !!alternateRoute });
+}
+
 void Campaign_StartNew(void) {
     sActive = true;
     sContinue = false;
@@ -105,11 +122,12 @@ void Campaign_StartNew(void) {
     Campaign_SaveMission(LEVEL_CORNERIA);
 }
 
-int32_t Campaign_Restore(void) {
+int32_t Campaign_Restore(CampaignMapSelection* selection) {
     if (!sContinue) return false;
     sContinue = false;
     sActive = true;
     const CampaignCheckpoint* c = &sCheckpoint;
+    *selection = c->mapSelection;
     gCurrentLevel = c->level;
     gMissionNumber = c->mission;
     gExpertMode = c->expert;

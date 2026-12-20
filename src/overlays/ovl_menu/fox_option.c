@@ -1141,9 +1141,11 @@ void Option_MainMenu_Draw(void) {
         Graphics_FillRectangle(&gMasterDisp, 58, 80, 262, 160, 0, 0, 40, 235);
         RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, sCampaignMenuCursor == 0 ? 0 : 255, 255);
-        Graphics_DisplaySmallText(83, 101, 1.0f, 1.0f, "CONTINUE CAMPAIGN");
+        Graphics_DisplaySmallText((SCREEN_WIDTH - Graphics_GetSmallTextWidth("CONTINUE CAMPAIGN")) / 2,
+                                  101, 1.0f, 1.0f, "CONTINUE CAMPAIGN");
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, sCampaignMenuCursor == 1 ? 0 : 255, 255);
-        Graphics_DisplaySmallText(104, 128, 1.0f, 1.0f, "NEW CAMPAIGN");
+        Graphics_DisplaySmallText((SCREEN_WIDTH - Graphics_GetSmallTextWidth("NEW CAMPAIGN")) / 2,
+                                  128, 1.0f, 1.0f, "NEW CAMPAIGN");
         Option_VsSelectionArrows_Draw(68, sCampaignMenuCursor == 0 ? 101 : 128, 176, 255, 255, 255);
         Option_AcceptCancel_Draw();
     }

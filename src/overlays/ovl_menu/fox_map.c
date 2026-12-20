@@ -1164,6 +1164,7 @@ void Map_RestartLevelLifeDown_Draw(void);
 bool Map_Input_CursorY(void);
 void Map_LevelStart_Update(void);
 void Map_CurrentLevel_Setup(void);
+static LevelId Map_GetLevelId(PlanetId planet);
 void Map_LevelStart_AudioSpecSetup(LevelId level);
 bool Map_LevelPlayedStatus_Check(PlanetId planet);
 s32 Map_GetPathId(PlanetId start, PlanetId end);
@@ -1435,7 +1436,7 @@ void Map_Setup(void) {
     D_menu_801CEEBC = 0.0f;
     D_menu_801CEEC0 = 0.0f;
     D_menu_801CEEA0 = 0;
-    D_menu_801CEEA4 = 0;
+    D_menu_801CEEA4 = (sMapState == MAP_IDLE && gMissionNumber > 0) ? 100 : 0;
     D_menu_801CEEA8 = 255;
     D_menu_801CEEAC = 255;
     D_menu_801CEB34 = -1;
@@ -1522,6 +1523,9 @@ void Map_Setup_Play(void) {
 
     D_menu_801CD94C = 0;
     sMapState = MAP_ZOOM_PLANET_PATH;
+    // The mission results are final and the default next route is known.
+    // Save before the map travel animation or the player's confirmation.
+    Campaign_SaveMap(Map_GetLevelId(sNextPlanetId), sPrevMissionStatus, D_menu_801CEFD8);
 }
 
 void Map_Setup_GameOver(void) {
@@ -1569,10 +1573,74 @@ void Map_Setup_GameOver(void) {
     sMapState = MAP_GAME_OVER;
 }
 
+static void Map_SetupCampaignIdle(CampaignMapSelection selection) {
+    s32 i;
+    s32 path;
+
+    sCurrentPlanetId = gMissionPlanet[gMissionNumber];
+    sPrevPlanetId = gMissionNumber > 0 ? gMissionPlanet[gMissionNumber - 1] : PLANET_NONE;
+    sNextPlanetId = sCurrentPlanetId;
+    sPrevMissionStatus = selection.previousMissionStatus;
+    gMissionStatus = sPrevMissionStatus;
+    D_menu_801CEFD8 = selection.alternateRoute;
+    D_menu_801CEFD0 = !selection.available;
+    D_menu_801CEFC8 = 1;
+    D_menu_801CEFE0 = 32.0f;
+    D_menu_801CD9D4 = 0;
+    D_menu_801CF00C = 0;
+    for (i = 0; i < 3; i++) {
+        D_menu_801CEFE8[i] = 255.0f;
+        D_menu_801CF000[i] = 0;
+    }
+
+    // Restore the normal idle map, with the completed route and the
+    // available outgoing paths derived from the original path table.
+    Map_PathStatus_Setup();
+    for (i = 0; i < ARRAY_COUNT(sPaths); i++) {
+        gPlanetPathStatus[i] = 0;
+        sPaths[i].unk_14 = 0;
+    }
+    for (i = 1; i <= gMissionNumber; i++) {
+        path = Map_GetPathId(gMissionPlanet[i - 1], gMissionPlanet[i]);
+        bool warp = sPaths[path].type == PL_WARP_YLW || sPaths[path].type == PL_WARP_RED;
+        gPlanetPathStatus[path] = warp ? 6 : 3;
+        sPaths[path].alpha = 255;
+        sPaths[path].unk_14 = warp ? 5 : 0;
+        if (i == gMissionNumber) {
+            D_menu_801CEECC = path;
+            sPaths[path].unk_14 = warp ? 5 : 2;
+        }
+    }
+    path = Map_GetPathId(sCurrentPlanetId, sPlanets[sCurrentPlanetId].dest1);
+    if (path < ARRAY_COUNT(sPaths)) {
+        gPlanetPathStatus[path] = 4;
+        sPaths[path].alpha = 255;
+    }
+    path = Map_GetPathId(sCurrentPlanetId, sPlanets[sCurrentPlanetId].dest2);
+    if (path < ARRAY_COUNT(sPaths)) {
+        gPlanetPathStatus[path] = 4;
+        sPaths[path].alpha = 255;
+    }
+    for (i = 0; i < PLANET_MAX; i++) {
+        sPlanets[i].alpha = (i == PLANET_SECTOR_Z || i == PLANET_SECTOR_X || i == PLANET_SECTOR_Y) ? 144 : 255;
+        D_menu_801CD900[i] = 255;
+    }
+    Map_PlanetExplosions_Setup();
+    D_menu_801CD970 = 255;
+    D_menu_801CD974 = 1;
+    D_menu_801CD97C = 1;
+    gFillScreenAlpha = 0;
+    if (gMissionNumber > 0) {
+        gLastGameState = GSTATE_PLAY;
+    }
+    sMapState = MAP_IDLE;
+}
+
 void Map_Setup_Menu(void) {
     s32 i;
     s32 path1;
     s32 path2;
+    CampaignMapSelection selection;
 
     gTotalHits = 0;
     gHitCount = 0;
@@ -1635,18 +1703,8 @@ void Map_Setup_Menu(void) {
     gPlanetPathStatus[path1] = 1;
     gPlanetPathStatus[path2] = 1;
 
-    if (Campaign_Restore()) {
-        sCurrentPlanetId = gMissionPlanet[gMissionNumber];
-        sPrevPlanetId = gMissionNumber > 0 ? gMissionPlanet[gMissionNumber - 1] : PLANET_NONE;
-        if (gCurrentLevel == LEVEL_VENOM_1 || gCurrentLevel == LEVEL_VENOM_2) {
-            // Normally entered directly from Bolse or Area 6.
-            gNextLevel = gCurrentLevel;
-            gNextGameState = GSTATE_PLAY;
-        } else {
-            Map_CurrentPlanet_SetAlpha();
-            Map_PlanetExplosions_Setup();
-            Map_SetState_ZoomPlanet();
-        }
+    if (Campaign_Restore(&selection)) {
+        Map_SetupCampaignIdle(selection);
     } else {
         Campaign_StartNew();
     }
@@ -2925,6 +2983,7 @@ void Map_ZoomPlanetPath_Update(void) {
             D_menu_801CD97C = 1;
             D_menu_801CD94C = 0;
             sMapState = MAP_IDLE;
+            Campaign_SaveMap(gCurrentLevel, sPrevMissionStatus, D_menu_801CEFD8);
             break;
     }
 
@@ -3712,6 +3771,7 @@ void Map_RetryCourse(void) {
     }
 
     Map_CurrentLevel_Setup();
+    Campaign_SaveMission(gCurrentLevel);
 }
 
 void Map_ChangePath(void) {
@@ -3787,6 +3847,7 @@ void Map_ChangePath(void) {
         gPlanetPathStatus[temp] = 1;
         sPaths[temp].alpha = 255;
     }
+    Campaign_SaveMap(gCurrentLevel, sPrevMissionStatus, D_menu_801CEFD8);
 }
 
 bool Map_Input_CursorY(void) {
@@ -4143,70 +4204,77 @@ bool Map_LevelPlayedStatus_Check(PlanetId planet) {
     return played;
 }
 
-void Map_CurrentLevel_Setup(void) {
-    switch (sCurrentPlanetId) {
+static LevelId Map_GetLevelId(PlanetId planet) {
+    switch (planet) {
         case PLANET_CORNERIA:
-            gCurrentLevel = LEVEL_CORNERIA;
-            break;
+            return LEVEL_CORNERIA;
 
         case PLANET_METEO:
-            gCurrentLevel = LEVEL_METEO;
-            break;
+            return LEVEL_METEO;
 
         case PLANET_TITANIA:
-            gCurrentLevel = LEVEL_TITANIA;
-            break;
+            return LEVEL_TITANIA;
 
         case PLANET_AQUAS:
-            gCurrentLevel = LEVEL_AQUAS;
-            break;
+            return LEVEL_AQUAS;
 
         case PLANET_BOLSE:
-            gCurrentLevel = LEVEL_BOLSE;
-            break;
+            return LEVEL_BOLSE;
 
         case PLANET_KATINA:
-            gCurrentLevel = LEVEL_KATINA;
-            break;
+            return LEVEL_KATINA;
 
         case PLANET_AREA_6:
-            gCurrentLevel = LEVEL_AREA_6;
-            break;
+            return LEVEL_AREA_6;
 
         case PLANET_SECTOR_Z:
-            gCurrentLevel = LEVEL_SECTOR_Z;
-            break;
+            return LEVEL_SECTOR_Z;
 
         case PLANET_FORTUNA:
-            gCurrentLevel = LEVEL_FORTUNA;
-            break;
+            return LEVEL_FORTUNA;
 
         case PLANET_SECTOR_X:
-            gCurrentLevel = LEVEL_SECTOR_X;
-            break;
+            return LEVEL_SECTOR_X;
 
         case PLANET_MACBETH:
-            gCurrentLevel = LEVEL_MACBETH;
-            break;
+            return LEVEL_MACBETH;
 
         case PLANET_ZONESS:
-            gCurrentLevel = LEVEL_ZONESS;
-            break;
+            return LEVEL_ZONESS;
 
         case PLANET_SECTOR_Y:
-            gCurrentLevel = LEVEL_SECTOR_Y;
-            break;
+            return LEVEL_SECTOR_Y;
 
         case PLANET_VENOM:
-            gCurrentLevel = LEVEL_VENOM_1;
-            break;
+            return LEVEL_VENOM_1;
 
         case PLANET_SOLAR:
-            gCurrentLevel = LEVEL_SOLAR;
+            return LEVEL_SOLAR;
 
         default:
-            break;
+            return LEVEL_UNK_M1;
     }
+}
+
+void Map_CurrentLevel_Setup(void) {
+    LevelId level = Map_GetLevelId(sCurrentPlanetId);
+    if (level != LEVEL_UNK_M1) {
+        gCurrentLevel = level;
+    }
+}
+
+int32_t Map_ValidateCampaignSelection(PlanetId previous, PlanetId selected, MissionStatus status, int32_t alternate) {
+    if (previous < 0 || previous >= PLANET_MAX || selected < 0 || selected >= PLANET_MAX) {
+        return false;
+    }
+    if (!alternate) {
+        return selected == sPlanets[previous].dest1;
+    }
+    if (status == MISSION_COMPLETE) {
+        return false;
+    }
+    PlanetId destination = status == MISSION_WARP ? sPlanets[previous].warp : sPlanets[previous].dest2;
+    return selected == (destination == PLANET_NONE ? sPlanets[previous].dest1 : destination);
 }
 
 PlanetId Map_GetPlanetId(LevelId level) {
@@ -6781,6 +6849,15 @@ void Map_Idle_Update(void) {
         loadLevel:
             for (i = 0; i < TEAM_ID_MAX; i++) {
                 D_ctx_80177C58[i] = gTeamShields[i];
+            }
+            // The final mission normally begins directly from Bolse or Area 6.
+            // A saved Venom mission can wait on the map without losing its variant.
+            if (D_menu_801CEFD0 && gMissionNumber == 6 &&
+                (gCurrentLevel == LEVEL_VENOM_1 || gCurrentLevel == LEVEL_VENOM_2)) {
+                gNextLevel = gCurrentLevel;
+                gNextGameState = GSTATE_PLAY;
+                gDrawMode = DRAW_NONE;
+                return;
             }
             Map_SetState_ZoomPlanet();
         }
