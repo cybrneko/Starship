@@ -2006,6 +2006,22 @@ static bool Map_ShowCampaignStatus(void) {
            (sMapState == MAP_GAME_OVER && sMapSubState == 2);
 }
 
+static bool Map_BeginLowerStarfield(void) {
+    if (!DualScreen_Begin(&gMasterDisp)) {
+        return false;
+    }
+    Matrix_Push(&gGfxMatrix);
+    Background_DrawStarfield();
+    Matrix_Pop(&gGfxMatrix);
+    return true;
+}
+
+static void Map_EndLowerCutscene(void) {
+    Graphics_FillRectangle(&gMasterDisp, 0, 0, DUAL_HUD_WIDTH, DUAL_HUD_HEIGHT,
+                           gFillScreenRed, gFillScreenGreen, gFillScreenBlue, gFillScreenAlpha);
+    DualScreen_End(&gMasterDisp);
+}
+
 void Map_Draw(void) {
     s32 i;
     s32* ptr;
@@ -2071,11 +2087,8 @@ void Map_Draw(void) {
     }
 
     bottomStatus = gGameState == GSTATE_MAP && sMapState != MAP_GAME_OVER && Map_ShowCampaignStatus() &&
-                   DualScreen_Begin(&gMasterDisp);
+                   Map_BeginLowerStarfield();
     if (bottomStatus) {
-        Matrix_Push(&gGfxMatrix);
-        Background_DrawStarfield();
-        Matrix_Pop(&gGfxMatrix);
         DualScreen_SetMapViewport(&gMasterDisp, false);
     }
     Map_801A9DE8();
@@ -2092,6 +2105,10 @@ void Map_Draw(void) {
         Map_Prologue_Draw();
     }
     if (sMapState == MAP_LYLAT_CARD) {
+        // Keep the lower stars visible until the interactive map begins.
+        if (!bottomStatus && Map_BeginLowerStarfield()) {
+            Map_EndLowerCutscene();
+        }
         Map_LylatCard_Draw();
     }
 
@@ -2297,6 +2314,7 @@ void Map_Prologue_Update(void) {
 
 void Map_Prologue_Draw(void) {
     s32 i;
+    bool bottomArwing;
     static f32 sPrologueTextFadeTexUpperYpos = 71.0f;
     static f32 sPrologueTextFadeTexBottomYpos = 205.0f;
     static u8* sPrologueTextures[] = {
@@ -2304,7 +2322,16 @@ void Map_Prologue_Draw(void) {
         aMapPrologue5Tex, aMapPrologue6Tex, aMapPrologue7Tex,
     };
 
+    bottomArwing = Map_BeginLowerStarfield();
+    if (bottomArwing) {
+        DualScreen_SetPrologueViewport(&gMasterDisp);
+    }
+
     Map_PrologueArwing_Draw();
+
+    if (bottomArwing) {
+        Map_EndLowerCutscene();
+    }
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_81_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 180, 180, 180, 255);

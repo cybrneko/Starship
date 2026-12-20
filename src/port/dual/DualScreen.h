@@ -52,6 +52,7 @@ float DualScreen_UIScale(void);
 void DualScreen_SetViewport(Gfx** displayList, int orthographic);
 void DualScreen_SetRadarViewport(Gfx** displayList);
 void DualScreen_SetMapViewport(Gfx** displayList, int route);
+void DualScreen_SetPrologueViewport(Gfx** displayList);
 const DualScreenDeviceStatus* DualScreen_GetDeviceStatus(void);
 void DualScreen_DrawDeviceStatus(void);
 void DualScreen_DrawMapDeviceStatus(void);

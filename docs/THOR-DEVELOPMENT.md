@@ -230,6 +230,18 @@ transition. Normal HUD and map passes replace them using
 the existing framebuffer and presenter, and no extracted texture is
 stored in the repository.
 
+During the new-campaign narration, `Map_Prologue_Draw` opens a lower-target
+pass for the original starfield and `Map_PrologueArwing_Draw`. The upper
+starfield, scrolling narration, original fading text margins, and
+illustration crossfades still render in their original positions. The
+lower pass uses a translated perspective viewport to place the original
+rotating Arwing near the center of the panel, retaining its original
+model, lighting, animation and fade. This pass occupies the lower
+display for the prologue, including the original opening screen fade.
+The subsequent Lylat System title card uses the same lower starfield
+pass until the interactive map status appears, preserving the continuous
+background across that transition.
+
 `GameEngine::RunCommands` replays original display lists for interpolated
 frames. `DualScreen_Present` runs after a successful interpreted frame,
 limited to at most roughly 30 readbacks per second. It reads only the
@@ -405,6 +417,17 @@ the original direct Venom transition. A Z shortcut is also available.
   approved the main-menu appearance. Two lower-display screenshots
   taken two seconds apart while the original main menu was open had
   identical SHA-256 hashes, confirming that its stars remain static.
+- New-campaign narration was tested on Ariadne with a backup of the
+  active Corneria checkpoint. The first dual-screen prologue capture
+  showed the original scrolling narration and illustrations over the
+  upper starfield, and the original rotating Arwing over the lower
+  starfield. Subsequent captures showed the changed Arwing orientation
+  and the next illustrated narration passage. The user requested that
+  the Arwing sit 40 physical pixels lower, so the viewport was adjusted.
+  The initial transition briefly showed the idle emblem on the Lylat
+  System title card. The final native build kept the stars across that
+  card, the gradual planet appearance, and the interactive map. A series
+  of paired captures verified the transition and the user approved it.
 - A fullscreen 1920x1080 Sector Y pause capture showed the game and
   original pause menu on the upper screen and the enlarged HUD frozen
   on the 1240x1080 lower display. The user liked the radio size and

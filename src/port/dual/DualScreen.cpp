@@ -54,6 +54,10 @@ Vp mapViewport = { { { 640, 480, G_MAXZ / 2, 0 },
                     { (160 + DUAL_MAP_X_OFFSET) * 4, (HudHeight - 120) * 4, G_MAXZ / 2, 0 } } };
 Vp mapRouteViewport = { { { 640, 480, G_MAXZ / 2, 0 },
                          { (160 + DUAL_MAP_X_OFFSET) * 4, (HudHeight - 120 - DUAL_MAP_ROUTE_Y_OFFSET) * 4, G_MAXZ / 2, 0 } } };
+// The original prologue Arwing sits below the screen center, behind the
+// narration. Move its viewport upward while retaining its original projection.
+Vp prologueViewport = { { { 640, 480, G_MAXZ / 2, 0 },
+                         { (160 + DUAL_MAP_X_OFFSET) * 4, (HudHeight - 120 + 5) * 4, G_MAXZ / 2, 0 } } };
 }
 
 extern "C" void DualScreen_NewFrame() {
@@ -129,6 +133,12 @@ extern "C" void DualScreen_SetRadarViewport(Gfx** displayList) {
 extern "C" void DualScreen_SetMapViewport(Gfx** displayList, int route) {
     if (drawingHud) {
         gSPViewport((*displayList)++, route ? &mapRouteViewport : &mapViewport);
+    }
+}
+
+extern "C" void DualScreen_SetPrologueViewport(Gfx** displayList) {
+    if (drawingHud) {
+        gSPViewport((*displayList)++, &prologueViewport);
     }
 }
 
