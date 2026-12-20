@@ -20,6 +20,7 @@
 #include "assets/ast_zoness.h"
 #include "port/hooks/Events.h"
 #include "port/mods/PortEnhancements.h"
+#include "port/dual/DualScreen.h"
 
 u16** gRadioMsgList;
 s32 gRadioMsgListIndex;
@@ -152,13 +153,23 @@ void Radio_CalculatePositions(){
             break;
 
         case GSTATE_PLAY:
-            gRadioPrintPosY = 180;
-            gRadioPrintPosX = OTRGetRectDimensionFromLeftEdgeOverride(79.0f);
-            gRadioTextBoxPosX = OTRGetRectDimensionFromLeftEdgeOverride(74.0f);
-            gRadioTextBoxPosY = 178.0f;
-            gRadioTextBoxScaleX = 4.53f;
-            gRadioPortraitPosX = OTRGetRectDimensionFromLeftEdgeOverride(26.0f);
-            gRadioPortraitPosY = 178.0f;
+            if (DualScreen_IsDrawingHud()) {
+                gRadioPrintPosY = DUAL_RADIO_PORTRAIT_Y + 3;
+                gRadioPrintPosX = DUAL_RADIO_BOX_X + 6;
+                gRadioTextBoxPosX = DUAL_RADIO_BOX_X;
+                gRadioTextBoxPosY = DUAL_RADIO_PORTRAIT_Y;
+                gRadioTextBoxScaleX = 4.53f * DualScreen_UIScale();
+                gRadioPortraitPosX = DUAL_RADIO_PORTRAIT_X;
+                gRadioPortraitPosY = DUAL_RADIO_PORTRAIT_Y;
+            } else {
+                gRadioPrintPosY = 180;
+                gRadioPrintPosX = OTRGetRectDimensionFromLeftEdgeOverride(79.0f);
+                gRadioTextBoxPosX = OTRGetRectDimensionFromLeftEdgeOverride(74.0f);
+                gRadioTextBoxPosY = 178.0f;
+                gRadioTextBoxScaleX = 4.53f;
+                gRadioPortraitPosX = OTRGetRectDimensionFromLeftEdgeOverride(26.0f);
+                gRadioPortraitPosY = 178.0f;
+            }
             break;
     }
 }
@@ -172,6 +183,7 @@ void func_radio_800BAAE8(void) {
     s32 i;
     f32 sp38;
     f32 temp_fa0;
+    f32 layoutScale = DualScreen_UIScale();
 
     sRadioUseRedBox = false;
 
@@ -441,12 +453,12 @@ void func_radio_800BAAE8(void) {
 
         if (mirror) {
             Lib_TextureRect_RGBA16_MirX(&gMasterDisp, radioPortraitTex, 44, 44, gRadioPortraitPosX,
-                                        gRadioPortraitPosY + 20.0f + sp38 + gRadioPortraitScaleY, 1.0f,
-                                        gRadioPortraitScaleY);
+                                        gRadioPortraitPosY + (20.0f + sp38 + gRadioPortraitScaleY) * layoutScale,
+                                        layoutScale, gRadioPortraitScaleY * layoutScale);
         } else {
             Lib_TextureRect_RGBA16(&gMasterDisp, radioPortraitTex, 44, 44, gRadioPortraitPosX,
-                                   gRadioPortraitPosY + 20.0f + sp38 + gRadioPortraitScaleY, 1.0f,
-                                   gRadioPortraitScaleY);
+                                   gRadioPortraitPosY + (20.0f + sp38 + gRadioPortraitScaleY) * layoutScale,
+                                   layoutScale, gRadioPortraitScaleY * layoutScale);
         }
     }
 }
@@ -492,8 +504,10 @@ void func_radio_800BB388(void) {
             gDPSetPrimColor(gMasterDisp++, 0x00, 0x00, 60, 60, 255, 170);
         }
 
-        Lib_TextureRect_CI8(&gMasterDisp, texture, palette, 32, 32, gRadioTextBoxPosX, gRadioTextBoxPosY + 16.0f + sp30,
-                            gRadioTextBoxScaleX, gRadioTextBoxScaleY);
+        f32 layoutScale = DualScreen_UIScale();
+        Lib_TextureRect_CI8(&gMasterDisp, texture, palette, 32, 32, gRadioTextBoxPosX,
+                            gRadioTextBoxPosY + (16.0f + sp30) * layoutScale,
+                            gRadioTextBoxScaleX, gRadioTextBoxScaleY * layoutScale);
     }
 
     if (gRadioTextBoxScaleY == 1.3f) {
@@ -698,6 +712,10 @@ void Radio_Draw(void) {
     }
 
     if (((gRadioState > 0) && (gRadioState != 100)) && !gHideRadio) {
+        Radio_CalculatePositions();
+        f32 teamX = DualScreen_IsDrawingHud() ? DUAL_RADIO_PORTRAIT_X : 22.0f;
+        f32 teamY = DualScreen_IsDrawingHud() ? DUAL_RADIO_TEAM_Y : 165.0f;
+        f32 layoutScale = DualScreen_UIScale();
         func_radio_800BAAE8();
         func_radio_800BB388();
 
@@ -718,12 +736,13 @@ void Radio_Draw(void) {
                 (gCurrentRadioPortrait != RCID_1000)) {
                 RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
                 gDPSetPrimColor(gMasterDisp++, 0x00, 0x00, 255, 255, 0, 255);
-                Graphics_DisplaySmallText(OTRGetRectDimensionFromLeftEdgeOverride(31.0f), 167, 1.0f, 1.0f, "DOWN");
+                Graphics_DisplaySmallText(OTRGetRectDimensionFromLeftEdgeOverride(teamX + 9 * layoutScale),
+                                          teamY + 2 * layoutScale, layoutScale, layoutScale, "DOWN");
                 HUD_TeamDownWrench_Draw(1);
             }
             if (((gCurrentRadioPortrait != RCID_STATIC) && (gCurrentRadioPortrait != RCID_STATIC + 1)) &&
                 (gCurrentRadioPortrait != RCID_1000)) {
-                HUD_TeamShields_Draw(OTRGetRectDimensionFromLeftEdgeOverride(22.0f), 165.0f, gTeamShields[idx]);
+                HUD_TeamShields_Draw(OTRGetRectDimensionFromLeftEdgeOverride(teamX), teamY, gTeamShields[idx]);
             }
         }
 
@@ -767,11 +786,12 @@ void Radio_Draw(void) {
                 (gCurrentRadioPortrait != RCID_STATIC + 1) && (gCurrentRadioPortrait != RCID_1000)) {
                 RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
                 gDPSetPrimColor(gMasterDisp++, 0x00, 0x00, 255, 255, 0, 255);
-                Graphics_DisplaySmallText(OTRGetRectDimensionFromLeftEdgeOverride(31.0f), 167, 1.0f, 1.0f, "DOWN");
+                Graphics_DisplaySmallText(OTRGetRectDimensionFromLeftEdgeOverride(teamX + 9 * layoutScale),
+                                          teamY + 2 * layoutScale, layoutScale, layoutScale, "DOWN");
             }
             if (((gCurrentRadioPortrait != RCID_STATIC) && (gCurrentRadioPortrait != RCID_STATIC + 1)) &&
                 (gCurrentRadioPortrait != RCID_1000)) {
-                HUD_TeamShields_Draw(OTRGetRectDimensionFromLeftEdgeOverride(22.0f), 165.0f, gActors[idx].health * 2.55f);
+                HUD_TeamShields_Draw(OTRGetRectDimensionFromLeftEdgeOverride(teamX), teamY, gActors[idx].health * 2.55f);
             }
         }
         if (((gCurrentRadioPortrait != RCID_STATIC) && (gCurrentRadioPortrait != RCID_STATIC + 1)) &&

@@ -576,8 +576,10 @@ void Game_Update(void) {
         }
 
         partialFill = false;
-        redirectHud = gGameState == GSTATE_PLAY && gDrawMode == DRAW_PLAY && gPlayState == PLAY_UPDATE &&
+        redirectHud = gGameState == GSTATE_PLAY && gDrawMode == DRAW_PLAY &&
+                      (gPlayState == PLAY_UPDATE || gPlayState == PLAY_PAUSE) &&
                       gCamCount == 1 && !gVersusMode && !gShowLevelClearStatusScreen;
+        DualScreen_SetPaused(redirectHud && gPlayState == PLAY_PAUSE);
 
         if (gCamCount == 1) {
             Graphics_FillRectangle(&gMasterDisp, OTRGetRectDimensionFromLeftEdge(0), 0,

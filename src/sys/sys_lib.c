@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "port/dual/DualScreen.h"
 #include "port/interpolation/FrameInterpolation.h"
 
 s32 Lib_vsPrintf(char* dst, const char* fmt, va_list args) {
@@ -93,18 +94,21 @@ void Lib_InitPerspective(Gfx** dList) {
     guLookAt(gGfxMtx, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -12800.0f, 0.0f, 1.0f, 0.0f);
     gSPMatrix((*dList)++, gGfxMtx++, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_PROJECTION);
     Matrix_Copy(gGfxMatrix, &gIdentityMatrix);
+    DualScreen_SetViewport(dList, false);
     FrameInterpolation_RecordCloseChild();
 }
 
 void Lib_InitOrtho(Gfx** dList) {
     FrameInterpolation_RecordOpenChild("ortho", 0);
     FrameInterpolation_RecordMarker(__FILE__, __LINE__);
-    guOrtho(gGfxMtx, -SCREEN_WIDTH / 2, SCREEN_WIDTH / 2, -SCREEN_HEIGHT / 2, SCREEN_HEIGHT / 2, gProjectNear,
+    f32 bottom = DualScreen_IsDrawingHud() ? SCREEN_HEIGHT / 2.0f - DUAL_HUD_HEIGHT : -SCREEN_HEIGHT / 2.0f;
+    guOrtho(gGfxMtx, -SCREEN_WIDTH / 2, SCREEN_WIDTH / 2, bottom, SCREEN_HEIGHT / 2, gProjectNear,
             gProjectFar, 1.0f);
     gSPMatrix((*dList)++, gGfxMtx++, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_PROJECTION);
     guLookAt(gGfxMtx, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -12800.0f, 0.0f, 1.0f, 0.0f);
     gSPMatrix((*dList)++, gGfxMtx++, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_PROJECTION);
     Matrix_Copy(gGfxMatrix, &gIdentityMatrix);
+    DualScreen_SetViewport(dList, true);
     FrameInterpolation_RecordCloseChild();
 }
 

@@ -211,15 +211,15 @@ void HUD_TeamDownWrench_Draw(s32 arg0) {
             }
         }
     } else {
-        f32 x = 48.0f;
+        f32 x = DualScreen_IsDrawingHud() ? DUAL_RADIO_PORTRAIT_X + 22.0f * DualScreen_UIScale() : 48.0f;
         f32 y = 0.0f;
         HUD_MatrixTranslateCoordLeft(&x, &y);
-        y = -81.0f;
+        y = DualScreen_IsDrawingHud() ? SCREEN_HEIGHT / 2.0f - DUAL_RADIO_PORTRAIT_Y - 22.0f * DualScreen_UIScale() : -81.0f;
         Lib_InitOrtho(&gMasterDisp);
         Matrix_Push(&gGfxMatrix);
         Matrix_Translate(gGfxMatrix, x, y, -600.0f, MTXF_APPLY);
         Matrix_RotateZ(gGfxMatrix, M_PI / 4, MTXF_APPLY);
-        Matrix_Scale(gGfxMatrix, 0.31f, 0.31f, 1.0f, MTXF_APPLY);
+        Matrix_Scale(gGfxMatrix, 0.31f * DualScreen_UIScale(), 0.31f * DualScreen_UIScale(), 1.0f, MTXF_APPLY);
         Matrix_SetGfxMtx(&gMasterDisp);
         gSPDisplayList(gMasterDisp++, aDownWrenchDL);
         Matrix_RotateZ(gGfxMatrix, 3 * M_PI / 2, MTXF_APPLY);
@@ -251,19 +251,23 @@ void HUD_RadarWindowFrame_Draw(f32 xPos, f32 yPos, f32 xScale, f32 yScale) {
 }
 
 void HUD_IncomingMsgButton_Draw(f32 xPos, f32 yPos) {
-    Lib_TextureRect_CI4(&gMasterDisp, aIncomingMsgButtonTex, aIncomingMsgButtonTLUT, 16, 26, xPos, yPos, 1.0f, 1.0f);
+    f32 scale = DualScreen_IsDrawingHud() ? 1.25f : 1.0f;
+    Lib_TextureRect_CI4(&gMasterDisp, aIncomingMsgButtonTex, aIncomingMsgButtonTLUT, 16, 26, xPos, yPos, scale, scale);
 }
 
 void HUD_IncomingMsgSignal1_Draw(f32 xPos, f32 yPos) {
-    Lib_TextureRect_CI4(&gMasterDisp, aIncomingMsgSignal1Tex, aIncomingMsgSignal1TLUT, 16, 26, xPos, yPos, 1.0f, 1.0f);
+    f32 scale = DualScreen_IsDrawingHud() ? 1.25f : 1.0f;
+    Lib_TextureRect_CI4(&gMasterDisp, aIncomingMsgSignal1Tex, aIncomingMsgSignal1TLUT, 16, 26, xPos, yPos, scale, scale);
 }
 
 void HUD_IncomingMsgSignal2_Draw(f32 xPos, f32 yPos) {
-    Lib_TextureRect_CI4(&gMasterDisp, aIncomingMsgSignal2Tex, aIncomingMsgSignal2TLUT, 16, 26, xPos, yPos, 1.0f, 1.0f);
+    f32 scale = DualScreen_IsDrawingHud() ? 1.25f : 1.0f;
+    Lib_TextureRect_CI4(&gMasterDisp, aIncomingMsgSignal2Tex, aIncomingMsgSignal2TLUT, 16, 26, xPos, yPos, scale, scale);
 }
 
 void HUD_IncomingMsgSignal3_Draw(f32 xPos, f32 yPos) {
-    Lib_TextureRect_CI4(&gMasterDisp, aIncomingMsgSignal3Tex, aIncomingMsgSignal3TLUT, 16, 26, xPos, yPos, 1.0f, 1.0f);
+    f32 scale = DualScreen_IsDrawingHud() ? 1.25f : 1.0f;
+    Lib_TextureRect_CI4(&gMasterDisp, aIncomingMsgSignal3Tex, aIncomingMsgSignal3TLUT, 16, 26, xPos, yPos, scale, scale);
 }
 
 // Right part of the Player shield gauge frame
@@ -328,11 +332,18 @@ void HUD_GoldRings_Draw(void) {
     s32 j;
     f32 D_800D1AC4[] = { 0.0f, 74.0f, 86.0f, 98.0f, 110.0f };
     f32 D_800D1AD8[] = { 0.0f, 39.0f, 39.0f, 39.0f, 39.0f };
-    f32 ringScale = 2.9f;
+    f32 ringScale = 2.9f * DualScreen_UIScale();
     f32 scale;
     f32 x;
     f32 y;
     s32 goldRingFrameIdx;
+
+    if (DualScreen_IsDrawingHud()) {
+        for (i = 1; i < ARRAY_COUNT(D_800D1AD8); i++) {
+            D_800D1AD8[i] = 135.0f;
+            D_800D1AC4[i] = 28.0f + (i - 1) * 19.0f;
+        }
+    }
 
     sGoldRingsFwork[6] += 0.7f;
     if (sGoldRingsFwork[6] >= 12.0f) {
@@ -488,14 +499,15 @@ void HUD_GoldRings_Draw(void) {
 }
 
 void HUD_TeamShields_Draw(f32 xPos, f32 yPos, s32 arg2) {
-    f32 xScale = 0.82f;
+    f32 layoutScale = DualScreen_UIScale();
+    f32 xScale = 0.82f * layoutScale;
     s32 pad;
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_75);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
 
     if (arg2 != 0) {
-        HUD_ShieldGaugeBars_Draw((7.0f * xScale) + xPos, yPos + 2.0f, xScale, 1.0f, arg2 / 255.0f);
+        HUD_ShieldGaugeBars_Draw((7.0f * xScale) + xPos, yPos + 2.0f * layoutScale, xScale, layoutScale, arg2 / 255.0f);
     }
 
     if ((arg2 <= 0) && (arg2 != -2) &&
@@ -511,9 +523,9 @@ void HUD_TeamShields_Draw(f32 xPos, f32 yPos, s32 arg2) {
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_76);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
-    HUD_ShieldGaugeEdgeLeft_Draw(xPos, yPos, xScale, 1.0f);
-    HUD_ShieldGaugeEdgeRight_Draw(xPos + (7.0f * xScale) + (xScale * 6.0f) * 8.0f, yPos, 1.0f, 1.0f);
-    HUD_ShieldGaugeFrame_Draw(xPos + (7.0f * xScale), yPos, xScale * 6.0f, 1.0f);
+    HUD_ShieldGaugeEdgeLeft_Draw(xPos, yPos, xScale, layoutScale);
+    HUD_ShieldGaugeEdgeRight_Draw(xPos + (7.0f * xScale) + (xScale * 6.0f) * 8.0f, yPos, layoutScale, layoutScale);
+    HUD_ShieldGaugeFrame_Draw(xPos + (7.0f * xScale), yPos, xScale * 6.0f, layoutScale);
 }
 
 s32 HUD_GetLevelIndex(void) {
@@ -934,6 +946,7 @@ void HUD_LivesCount2_Draw(f32 x, f32 y, s32 number) {
     s32 var_v1;
     s32 i;
     s32 form;
+    f32 layoutScale = DualScreen_UIScale();
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
@@ -959,10 +972,10 @@ void HUD_LivesCount2_Draw(f32 x, f32 y, s32 number) {
 
     x0 = x;
     y0 = y;
-    x1 = x0 + 16.0f;
-    y1 = y0 + 9.0f;
-    x2 = x1 + 11.0f;
-    y2 = y1 - 1.0f;
+    x1 = x0 + 16.0f * layoutScale;
+    y1 = y0 + 9.0f * layoutScale;
+    x2 = x1 + 11.0f * layoutScale;
+    y2 = y1 - layoutScale;
 
     if (number < 0) {
         number = 0;
@@ -975,7 +988,7 @@ void HUD_LivesCount2_Draw(f32 x, f32 y, s32 number) {
     for (i = 1; var_v1 <= number; i++) {
         var_v1 *= 10;
     }
-    x2 += (2 - i) * 4;
+    x2 += (2 - i) * 4 * layoutScale;
 
     if (gShowLevelClearStatusScreen == 0) {
         x0 = OTRGetDimensionFromRightEdgeOverride(x0);
@@ -983,8 +996,8 @@ void HUD_LivesCount2_Draw(f32 x, f32 y, s32 number) {
         x2 = OTRGetDimensionFromRightEdgeOverride(x2);
     }
 
-    Lib_TextureRect_CI4(&gMasterDisp, sLivesCounterTexs[form], sLivesCounterTLUTs[form], 16, 16, x0, y0, 1.0f, 1.0f);
-    Lib_TextureRect_CI4(&gMasterDisp, aXTex, aXTLUT, 16, 7, x1, y1, 1.0f, 1.0f);
+    Lib_TextureRect_CI4(&gMasterDisp, sLivesCounterTexs[form], sLivesCounterTLUTs[form], 16, 16, x0, y0, layoutScale, layoutScale);
+    Lib_TextureRect_CI4(&gMasterDisp, aXTex, aXTLUT, 16, 7, x1, y1, layoutScale, layoutScale);
 
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 0, 255);
     Graphics_DisplayHUDNumber(x2, y2, number);
@@ -1940,6 +1953,22 @@ void HUD_RadarMark_Draw(s32 type) {
     }
 }
 
+// Scale the original radar frame, texture markers, and projected 3D marks
+// about a common center, leaving a reserved column for boss health.
+#define DUAL_RADAR_SCALE 1.45f
+#define DUAL_RADAR_CENTER_X 242.0f
+#define DUAL_RADAR_CENTER_Y 139.0f
+#define RADAR_CENTER_X 263.0f
+#define RADAR_CENTER_Y 185.0f
+
+static f32 HUD_RadarLayoutX(f32 x) {
+    return DualScreen_IsDrawingHud() ? DUAL_RADAR_CENTER_X + (x - RADAR_CENTER_X) * DUAL_RADAR_SCALE : x;
+}
+
+static f32 HUD_RadarLayoutY(f32 y) {
+    return DualScreen_IsDrawingHud() ? DUAL_RADAR_CENTER_Y + (y - RADAR_CENTER_Y) * DUAL_RADAR_SCALE : y;
+}
+
 void HUD_RadarWindow_Draw(f32 x, f32 y) {
     f32 sVsRadarWindowXpos[] = { 20.0f, 180.0f, 20.0f, 180.0f };
     f32 sVsRadarWindowYpos[] = { 72.0f, 72.0f, 192.0f, 192.0f };
@@ -1949,6 +1978,7 @@ void HUD_RadarWindow_Draw(f32 x, f32 y) {
     f32 yScale;
     f32 xScale1;
     f32 yScale1;
+    f32 layoutScale = DualScreen_IsDrawingHud() ? DUAL_RADAR_SCALE : 1.0f;
 
     if (gCamCount != 1) { // Versus mode
         xPos = sVsRadarWindowXpos[gPlayerNum];
@@ -1968,9 +1998,11 @@ void HUD_RadarWindow_Draw(f32 x, f32 y) {
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_78);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 60, 60, 255, 170);
-    HUD_MsgWindowBg_Draw(xPos + 1.0f, yPos + 1.0f, xScale, yScale);
+    HUD_MsgWindowBg_Draw(HUD_RadarLayoutX(xPos + 1.0f), HUD_RadarLayoutY(yPos + 1.0f),
+                         xScale * layoutScale, yScale * layoutScale);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
-    HUD_RadarWindowFrame_Draw(xPos, yPos, xScale1, yScale1);
+    HUD_RadarWindowFrame_Draw(HUD_RadarLayoutX(xPos), HUD_RadarLayoutY(yPos),
+                              xScale1 * layoutScale, yScale1 * layoutScale);
 }
 
 void HUD_RadarMarks_Setup(void) {
@@ -2036,6 +2068,7 @@ s32 HUD_RadarMarks_Update(void) {
     f32 temp;
     f32 temp2;
     f32 temp3;
+    f32 layoutScale = DualScreen_IsDrawingHud() ? DUAL_RADAR_SCALE : 1.0f;
 
     switch (gCurrentLevel) {
         case LEVEL_CORNERIA:
@@ -2143,18 +2176,21 @@ s32 HUD_RadarMarks_Update(void) {
 
         switch (gCurrentLevel) {
             case LEVEL_SECTOR_Z:
-                Lib_TextureRect_IA8(&gMasterDisp, D_SZ_60012D0, 16, 9, gHudOffsetRect + 251.0f + D_800D1E10, 181.0f,
-                                    1.00f, 1.00f);
+                Lib_TextureRect_IA8(&gMasterDisp, D_SZ_60012D0, 16, 9,
+                                    HUD_RadarLayoutX(gHudOffsetRect + 251.0f + D_800D1E10), HUD_RadarLayoutY(181.0f),
+                                    layoutScale, layoutScale);
                 break;
 
             case LEVEL_FORTUNA:
-                Lib_TextureRect_IA8(&gMasterDisp, D_FO_6001260, 16, 16, gHudOffsetRect + 251.0f + D_800D1E10, 178.0f,
-                                    1.00f, 1.00f);
+                Lib_TextureRect_IA8(&gMasterDisp, D_FO_6001260, 16, 16,
+                                    HUD_RadarLayoutX(gHudOffsetRect + 251.0f + D_800D1E10), HUD_RadarLayoutY(178.0f),
+                                    layoutScale, layoutScale);
                 break;
 
             case LEVEL_BOLSE:
-                Lib_TextureRect_IA8(&gMasterDisp, D_BO_6000C80, 16, 16, gHudOffsetRect + (251.0f + D_800D1E10), 178.0f,
-                                    1.00f, 1.00f);
+                Lib_TextureRect_IA8(&gMasterDisp, D_BO_6000C80, 16, 16,
+                                    HUD_RadarLayoutX(gHudOffsetRect + 251.0f + D_800D1E10), HUD_RadarLayoutY(178.0f),
+                                    layoutScale, layoutScale);
                 break;
 
             case LEVEL_SECTOR_Y:
@@ -2165,25 +2201,41 @@ s32 HUD_RadarMarks_Update(void) {
                     if ((y < 150.0f) || (y > 206.0f)) {
                         break;
                     }
-                    Lib_TextureRect_IA8(&gMasterDisp, D_SY_6000840, 64, 64, gHudOffsetRect + 250.0f + D_800D1E10, temp,
-                                        0.25f, 0.25f);
+                    Lib_TextureRect_IA8(&gMasterDisp, D_SY_6000840, 64, 64,
+                                        HUD_RadarLayoutX(gHudOffsetRect + 250.0f + D_800D1E10), HUD_RadarLayoutY(temp),
+                                        0.25f * layoutScale, 0.25f * layoutScale);
                 }
                 break;
 
             case LEVEL_KATINA:
-                Lib_TextureRect_IA8(&gMasterDisp, D_KA_6001260, 8, 8, 254.0f + D_800D1E10 + gHudOffsetRect, 182.0f,
-                                    1.00f, 1.00f);
+                Lib_TextureRect_IA8(&gMasterDisp, D_KA_6001260, 8, 8,
+                                    HUD_RadarLayoutX(254.0f + D_800D1E10 + gHudOffsetRect), HUD_RadarLayoutY(182.0f),
+                                    layoutScale, layoutScale);
                 break;
 
             case LEVEL_VENOM_2:
-                Lib_TextureRect_IA8(&gMasterDisp, D_VE2_6002890, 16, 16, gHudOffsetRect + 251.0f + D_800D1E10, 178.0f,
-                                    1.00f, 1.00f);
+                Lib_TextureRect_IA8(&gMasterDisp, D_VE2_6002890, 16, 16,
+                                    HUD_RadarLayoutX(gHudOffsetRect + 251.0f + D_800D1E10), HUD_RadarLayoutY(178.0f),
+                                    layoutScale, layoutScale);
                 break;
         }
     }
 
+    if (DualScreen_IsDrawingHud()) {
+        // Convert the layout's pixel translation into camera-space units
+        // at this stage's original radar depth.
+        f32 unitsPerPixel = -z1 * tanf(gFovY * M_DTOR * 0.5f) / (SCREEN_HEIGHT / 2.0f);
+        x1 = x1 * layoutScale + (DUAL_RADAR_CENTER_X - SCREEN_WIDTH / 2.0f -
+                                 (RADAR_CENTER_X - SCREEN_WIDTH / 2.0f) * layoutScale) * unitsPerPixel;
+        y1 = y1 * layoutScale + (SCREEN_HEIGHT / 2.0f - DUAL_RADAR_CENTER_Y -
+                                 (SCREEN_HEIGHT / 2.0f - RADAR_CENTER_Y) * layoutScale) * unitsPerPixel;
+    }
+
     Matrix_Push(&gGfxMatrix);
     Matrix_Translate(gGfxMatrix, x1 + gHudOffsetPers, y1, z1, MTXF_APPLY);
+    if (DualScreen_IsDrawingHud()) {
+        Matrix_Scale(gGfxMatrix, layoutScale, layoutScale, 1.0f, MTXF_APPLY);
+    }
 
     if ((gCurrentLevel == LEVEL_SECTOR_Z) && (gRadarMissileAlarmTimer != 0)) {
         Matrix_Push(&gGfxMatrix);
@@ -2256,51 +2308,53 @@ void HUD_RadioCharacterName_Draw(void) {
         RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 0, 255);
 
-        f32 xPos = OTRGetRectDimensionFromLeftEdgeOverride(73.0f);
+        f32 xPos = DualScreen_IsDrawingHud() ? DUAL_RADIO_BOX_X : OTRGetRectDimensionFromLeftEdgeOverride(73.0f);
+        s32 yPos = DualScreen_IsDrawingHud() ? DUAL_RADIO_NAME_Y : 173;
+        f32 layoutScale = DualScreen_UIScale();
 
         switch ((s32) gRadioMsgRadioId) {
             case RCID_FOX:
-                Graphics_DisplaySmallText(xPos, 173, 1.0f, 1.0f, "FOX");
+                Graphics_DisplaySmallText(xPos, yPos, layoutScale, layoutScale, "FOX");
                 break;
 
             case RCID_FALCO:
-                Graphics_DisplaySmallText(xPos, 173, 1.0f, 1.0f, "FALCO");
+                Graphics_DisplaySmallText(xPos, yPos, layoutScale, layoutScale, "FALCO");
                 break;
 
             case RCID_SLIPPY:
-                Graphics_DisplaySmallText(xPos, 173, 1.0f, 1.0f, "SLIPPY");
+                Graphics_DisplaySmallText(xPos, yPos, layoutScale, layoutScale, "SLIPPY");
                 break;
 
             case RCID_PEPPY:
-                Graphics_DisplaySmallText(xPos, 173, 1.0f, 1.0f, "PEPPY");
+                Graphics_DisplaySmallText(xPos, yPos, layoutScale, layoutScale, "PEPPY");
                 break;
 
             case RCID_WOLF:
             case RCID_WOLF_2:
-                Graphics_DisplaySmallText(xPos, 173, 1.0f, 1.0f, "WOLF");
+                Graphics_DisplaySmallText(xPos, yPos, layoutScale, layoutScale, "WOLF");
                 break;
 
             case RCID_LEON:
             case RCID_LEON_2:
-                Graphics_DisplaySmallText(xPos, 173, 1.0f, 1.0f, "LEON");
+                Graphics_DisplaySmallText(xPos, yPos, layoutScale, layoutScale, "LEON");
                 break;
 
             case RCID_PIGMA:
             case RCID_PIGMA_2:
-                Graphics_DisplaySmallText(xPos, 173, 1.0f, 1.0f, "PIGMA");
+                Graphics_DisplaySmallText(xPos, yPos, layoutScale, layoutScale, "PIGMA");
                 break;
 
             case RCID_ANDREW:
             case RCID_ANDREW_2:
-                Graphics_DisplaySmallText(xPos, 173, 1.0f, 1.0f, "ANDREW");
+                Graphics_DisplaySmallText(xPos, yPos, layoutScale, layoutScale, "ANDREW");
                 break;
 
             case RCID_BILL:
-                Graphics_DisplaySmallText(xPos, 173, 1.0f, 1.0f, "BILL");
+                Graphics_DisplaySmallText(xPos, yPos, layoutScale, layoutScale, "BILL");
                 break;
 
             case RCID_KATT:
-                Graphics_DisplaySmallText(xPos, 173, 1.0f, 1.0f, "KATT");
+                Graphics_DisplaySmallText(xPos, yPos, layoutScale, layoutScale, "KATT");
                 break;
         }
     }
@@ -2343,19 +2397,19 @@ void HUD_IncomingMsg_Update(void) {
 }
 
 void HUD_IncomingMsg_Draw(void) {
-    f32 xPos = 142.0f;
-    f32 yPos = 18.0f;
+    f32 xPos = DualScreen_IsDrawingHud() ? 14.0f : 142.0f;
+    f32 yPos = DualScreen_IsDrawingHud() ? 145.0f : 18.0f;
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
 
     switch (D_80161790 / 2) {
         case 3:
-            HUD_IncomingMsgSignal3_Draw(xPos + 31.0f, yPos);
+            HUD_IncomingMsgSignal3_Draw(xPos + 31.0f * (DualScreen_IsDrawingHud() ? 1.25f : 1.0f), yPos);
         case 2:
-            HUD_IncomingMsgSignal2_Draw(xPos + 24.0f, yPos);
+            HUD_IncomingMsgSignal2_Draw(xPos + 24.0f * (DualScreen_IsDrawingHud() ? 1.25f : 1.0f), yPos);
         case 1:
-            HUD_IncomingMsgSignal1_Draw(xPos + 18.0f, yPos);
+            HUD_IncomingMsgSignal1_Draw(xPos + 18.0f * (DualScreen_IsDrawingHud() ? 1.25f : 1.0f), yPos);
         case 0:
             HUD_IncomingMsgButton_Draw(xPos, yPos);
             break;
@@ -2441,21 +2495,23 @@ void HUD_PlayerShieldGauge_Update(void) {
 }
 
 void HUD_PlayerShieldGauge_Draw(f32 x, f32 y) {
+    f32 layoutScale = DualScreen_UIScale();
     x = OTRGetRectDimensionFromLeftEdgeOverride(x);
     RCP_SetupDL(&gMasterDisp, SETUPDL_75);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
-    HUD_ShieldGaugeBars_Draw(x + 7.0f, y + 2.0f, D_801617A8, 1.0f, D_801617AC);
+    HUD_ShieldGaugeBars_Draw(x + 7.0f * layoutScale, y + 2.0f * layoutScale,
+                            D_801617A8 * layoutScale, layoutScale, D_801617AC);
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_76);
     gDPSetPrimColor(gMasterDisp++, 0, 0, D_800D1EB4, D_800D1EB8, D_800D1EBC, 255);
-    HUD_ShieldGaugeEdgeLeft_Draw(x, y, 1.0f, 1.0f);
-    HUD_ShieldGaugeEdgeRight_Draw(x + 7.0f + (D_801617A8 * 6.0f * 8.0f), y, 1.0f, 1.0f);
-    HUD_ShieldGaugeFrame_Draw(x + 7.0f, y, D_801617A8 * 6.0f, 1.0f);
+    HUD_ShieldGaugeEdgeLeft_Draw(x, y, layoutScale, layoutScale);
+    HUD_ShieldGaugeEdgeRight_Draw(x + (7.0f + D_801617A8 * 6.0f * 8.0f) * layoutScale, y, layoutScale, layoutScale);
+    HUD_ShieldGaugeFrame_Draw(x + 7.0f * layoutScale, y, D_801617A8 * 6.0f * layoutScale, layoutScale);
 }
 
 void HUD_PlayerShield_GoldRings(void) {
     HUD_PlayerShieldGauge_Update();
-    HUD_PlayerShieldGauge_Draw(20.0f, 18.0f);
+    HUD_PlayerShieldGauge_Draw(20.0f, DualScreen_IsDrawingHud() ? 21.0f : 18.0f);
     HUD_GoldRings_Draw();
 }
 
@@ -2631,14 +2687,14 @@ void HUD_RadioDamage_Draw(void) {
     if ((D_80161788 != 0) || (D_8016178C != 0)) {
         RCP_SetupDL(&gMasterDisp, SETUPDL_12);
         gDPSetPrimColor(gMasterDisp++, 0, 0, r, g, b, alpha);
-        f32 x = 48.0f;
+        f32 x = DualScreen_IsDrawingHud() ? DUAL_RADIO_PORTRAIT_X + 22.0f * DualScreen_UIScale() : 48.0f;
         f32 y = 0.0f;
         HUD_MatrixTranslateCoordLeft(&x, &y);
-        y = -81.0f;
+        y = DualScreen_IsDrawingHud() ? SCREEN_HEIGHT / 2.0f - DUAL_RADIO_PORTRAIT_Y - 22.0f * DualScreen_UIScale() : -81.0f;
         Lib_InitOrtho(&gMasterDisp);
         Matrix_Push(&gGfxMatrix);
         Matrix_Translate(gGfxMatrix, x, y, -139.4f, MTXF_APPLY);
-        Matrix_Scale(gGfxMatrix, 2.25f, 2.25f, 2.25f, MTXF_APPLY);
+        Matrix_Scale(gGfxMatrix, 2.25f * DualScreen_UIScale(), 2.25f * DualScreen_UIScale(), 2.25f, MTXF_APPLY);
         Matrix_SetGfxMtx(&gMasterDisp);
         gSPDisplayList(gMasterDisp++, sRadioDamageDL);
         Matrix_Pop(&gGfxMatrix);
@@ -3009,6 +3065,8 @@ void HUD_BoostGauge_Draw(f32 xPos, f32 yPos) {
     f32 sp60;
     s32 temp_t9;
     s32 playerNum;
+    f32 layoutScale = DualScreen_UIScale();
+    f32 layoutScaleX = DualScreen_IsDrawingHud() ? 2.0f : 1.0f;
 
     if (gVersusMode) {
         temp = 2.0f;
@@ -3042,7 +3100,7 @@ void HUD_BoostGauge_Draw(f32 xPos, f32 yPos) {
     temp_fs0 = gPlayer[gPlayerNum].boostMeter * (1.0f / 90.0f);
 
     temp_fv0 = 1.0f - temp_fs0;
-    temp2 = sp68 * temp_fs0;
+    temp2 = sp68 * temp_fs0 * layoutScaleX;
 
     if (!gPlayer[gPlayerNum].boostCooldown) {
         Math_SmoothStepToF(&D_800D19AC[playerNum], 255.0f, 0.4f, 100.0f, 0.01f);
@@ -3057,16 +3115,16 @@ void HUD_BoostGauge_Draw(f32 xPos, f32 yPos) {
     gDPSetPrimColor(gMasterDisp++, 0, 0, temp_t9, temp_t9, temp_t9, 255);
 
     if (temp_fv0 > 0.01f) {
-        HUD_BoostGaugeCool_Draw(boostGaugeXpos[playerNum] + temp + temp2, boostGaugeYpos[playerNum] + sp60, temp_fv0,
-                                1.0f);
+        HUD_BoostGaugeCool_Draw(boostGaugeXpos[playerNum] + temp * layoutScaleX + temp2,
+                                boostGaugeYpos[playerNum] + sp60 * layoutScale, temp_fv0 * layoutScaleX, layoutScale);
     }
     if (temp_fs0 > 0.01f) {
-        HUD_BoostGaugeOverheat_Draw(boostGaugeXpos[playerNum] + temp + 1.0f, boostGaugeYpos[playerNum] + sp60, temp_fs0,
-                                    1.0f);
+        HUD_BoostGaugeOverheat_Draw(boostGaugeXpos[playerNum] + (temp + 1.0f) * layoutScaleX,
+                                    boostGaugeYpos[playerNum] + sp60 * layoutScale, temp_fs0 * layoutScaleX, layoutScale);
     }
     RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
-    HUD_BoostGaugeFrame_Draw(boostGaugeXpos[playerNum], boostGaugeYpos[playerNum], 1.0f, 1.0f);
+    HUD_BoostGaugeFrame_Draw(boostGaugeXpos[playerNum], boostGaugeYpos[playerNum], layoutScaleX, layoutScale);
 }
 
 void HUD_VS_PlayerNumber_Draw(void) {
@@ -3140,7 +3198,7 @@ void HUD_VS_DrawHUD(void) {
 void HUD_VS_X_Draw(f32 xPos, f32 yPos, s32 r, s32 g, s32 b) {
     gSPDisplayList(gMasterDisp++, gRcpSetupDLs[SETUPDL_78_OPTIONAL]);
     gDPSetPrimColor(gMasterDisp++, 0, 0, r, g, b, D_hud_80161708);
-    Lib_TextureRect_CI4(&gMasterDisp, aXTex, aXTLUT, 16, 7, xPos, yPos, 1.0f, 1.0f);
+    Lib_TextureRect_CI4(&gMasterDisp, aXTex, aXTLUT, 16, 7, xPos, yPos, DualScreen_UIScale(), DualScreen_UIScale());
 }
 
 void HUD_VS_LivesCount_Draw(f32 xPos, f32 yPos, s32 number, s32 r, s32 g, s32 b) {
@@ -3148,7 +3206,7 @@ void HUD_VS_LivesCount_Draw(f32 xPos, f32 yPos, s32 number, s32 r, s32 g, s32 b)
     gDPSetPrimColor(gMasterDisp++, 0, 0, r, g, b, D_hud_80161708);
 
     if (number >= 10) {
-        Graphics_DisplayHUDNumber((s32) xPos - (HUD_CountDigits(number) * 8) + 11, yPos, number);
+        Graphics_DisplayHUDNumber((s32) (xPos + (11 - HUD_CountDigits(number) * 8) * DualScreen_UIScale()), yPos, number);
     } else {
         Graphics_DisplayHUDNumber(xPos, yPos, number);
     }
@@ -3173,8 +3231,8 @@ void HUD_DrawBossHealth(void) {
 
         Math_SmoothStepToF(&D_801616C0, 25.0f, 0.3f, 4.0f, 4.0f);
 
-        sp3C = D_801616C0;
-        temp1 = 52.0f;
+        sp3C = D_801616C0 + (DualScreen_IsDrawingHud() ? 78.0f : 0.0f);
+        temp1 = DualScreen_IsDrawingHud() ? 78.0f : 52.0f;
         temp2 = sp3C + 5.0f;
         temp3 = temp1 + 3.0f;
         temp4 = sp3C + 6.0f;
@@ -3191,11 +3249,11 @@ void HUD_DrawBossHealth(void) {
         RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
         Lib_TextureRect_IA8(&gMasterDisp, D_1002040, 40, 12, border, temp1, 1.0f, 1.0f);
 
-        if (sp3C >= 25.0f) {
+        if (D_801616C0 >= 25.0f) {
             Math_SmoothStepToF(&D_801616C4, 0.88f, 0.3f, 0.2f, 0.1f);
         }
 
-        if ((D_801616C4 >= 0.1f) && (sp3C >= 25.0f)) {
+        if ((D_801616C4 >= 0.1f) && (D_801616C0 >= 25.0f)) {
             RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
             Lib_TextureRect_CI8(&gMasterDisp, D_10129C0, D_1013090, 16, 109, temp4, temp5, 1.0f, D_801616C4);
@@ -3291,7 +3349,8 @@ void HUD_DrawCountdown(s32* countdown, f32 scale) {
     }
 
     if (gPlayState != PLAY_PAUSE) {
-        HUD_DisplayCountdown(176.0f, 22.0f, countdown, scale);
+        HUD_DisplayCountdown(DualScreen_IsDrawingHud() ? 148.0f : 176.0f,
+                             DualScreen_IsDrawingHud() ? 75.0f : 22.0f, countdown, scale);
     }
 }
 
@@ -3408,11 +3467,16 @@ void HUD_Shield_GoldRings_Score(f32 xPos, f32 yPos) {
     HUD_PlayerShield_GoldRings();
 }
 
+static void HUD_BombIcon_Draw(f32 x, f32 y, f32 offset, f32 scale) {
+    Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x + offset * scale, y, scale, scale);
+}
+
 void HUD_BombCounter_Draw(f32 x, f32 y) {
     s32 i;
     s32 sp68;
     f32 temp_fv0;
     f32 temp;
+    f32 layoutScale = DualScreen_UIScale();
 
     x = OTRGetDimensionFromRightEdgeOverride(x);
 
@@ -3546,26 +3610,21 @@ void HUD_BombCounter_Draw(f32 x, f32 y) {
     switch (sp68) {
         case 0:
             if (sHudBombCount >= 5) {
-                Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x, y, 1.0f, 1.0f);
-                HUD_VS_X_Draw(x + 14.0f, y + 2.0f, D_8016177C, D_80161780, D_80161784);
-                HUD_VS_LivesCount_Draw(x + 29.0f, y + 1.0f, sHudBombCount, D_8016177C, D_80161780, D_80161784);
+                HUD_BombIcon_Draw(x, y, 0.0f, layoutScale);
+                HUD_VS_X_Draw(x + 14.0f * layoutScale, y + 2.0f * layoutScale, D_8016177C, D_80161780, D_80161784);
+                HUD_VS_LivesCount_Draw(x + 29.0f * layoutScale, y + layoutScale, sHudBombCount, D_8016177C, D_80161780, D_80161784);
             } else {
                 for (i = (sHudBombCount - 1); i >= 0; i--) {
-                    Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x + (30.0f - (i * 10)),
-                                        y, 1.0f, 1.0f);
+                    HUD_BombIcon_Draw(x, y, (30.0f - (i * 10)), layoutScale);
                 }
             }
             break;
 
         case 1:
-            Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x + (D_800D19F0 * 3.0f), y, 1.0f,
-                                1.0f);
-            Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x + (D_800D19F0 * 2.0f), y, 1.0f,
-                                1.0f);
-            Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x + (D_800D19F0 * 1.0f), y, 1.0f,
-                                1.0f);
-            Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x + (D_800D19F0 * 0.0f), y, 1.0f,
-                                1.0f);
+            HUD_BombIcon_Draw(x, y, (D_800D19F0 * 3.0f), layoutScale);
+            HUD_BombIcon_Draw(x, y, (D_800D19F0 * 2.0f), layoutScale);
+            HUD_BombIcon_Draw(x, y, (D_800D19F0 * 1.0f), layoutScale);
+            HUD_BombIcon_Draw(x, y, (D_800D19F0 * 0.0f), layoutScale);
             break;
 
         case 2:
@@ -3575,41 +3634,34 @@ void HUD_BombCounter_Draw(f32 x, f32 y) {
                 } else {
                     temp = D_800D19F0;
                 }
-                Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16,
-                                    x + (30.0f - (i * 10)) + temp, y, 1.0f, 1.0f);
+                HUD_BombIcon_Draw(x, y, (30.0f - (i * 10)) + temp, layoutScale);
             }
             break;
 
         case 3:
             for (i = (sHudBombCount - 2); i >= 0; i--) {
-                Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x + (30.0f - (i * 10)), y,
-                                    1.0f, 1.0f);
+                HUD_BombIcon_Draw(x, y, (30.0f - (i * 10)), layoutScale);
             }
-            Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x + 50.0f - D_800D19F0, y, 1.0f,
-                                1.0f);
+            HUD_BombIcon_Draw(x, y, 50.0f - D_800D19F0, layoutScale);
             break;
 
         case 4:
-            Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x + 30.0f - (D_800D19F0 * 3.0f),
-                                y, 1.0f, 1.0f);
-            Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x + 20.0f - (D_800D19F0 * 2.0f),
-                                y, 1.0f, 1.0f);
-            Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x + 10.0f - (D_800D19F0 * 1.0f),
-                                y, 1.0f, 1.0f);
-            Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x, y, 1.0f, 1.0f);
+            HUD_BombIcon_Draw(x, y, 30.0f - (D_800D19F0 * 3.0f), layoutScale);
+            HUD_BombIcon_Draw(x, y, 20.0f - (D_800D19F0 * 2.0f), layoutScale);
+            HUD_BombIcon_Draw(x, y, 10.0f - (D_800D19F0 * 1.0f), layoutScale);
+            HUD_BombIcon_Draw(x, y, 0.0f, layoutScale);
             break;
 
         case 5:
-            HUD_VS_X_Draw(x + D_800D19F0, y + 2.0f, D_8016177C, D_80161780, D_80161784);
-            HUD_VS_LivesCount_Draw(x + 15.0f + D_800D19F0, y + 1.0f, sHudBombCount, D_8016177C, D_80161780, D_80161784);
-            Lib_TextureRect_CI4(&gMasterDisp, aVsBombIconTex, aVsBombIconTLUT, 16, 16, x, y, 1.0f, 1.0f);
+            HUD_VS_X_Draw(x + D_800D19F0 * layoutScale, y + 2.0f * layoutScale, D_8016177C, D_80161780, D_80161784);
+            HUD_VS_LivesCount_Draw(x + (15.0f + D_800D19F0) * layoutScale, y + layoutScale, sHudBombCount, D_8016177C, D_80161780, D_80161784);
+            HUD_BombIcon_Draw(x, y, 0.0f, layoutScale);
             break;
 
         case 6:
             RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
             gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
-            Lib_TextureRect_CI4(&gMasterDisp, D_blue_marine_3000090, D_blue_marine_3000120, 32, 9, x + 1.0f, y, 1.0f,
-                                1.0f);
+            Lib_TextureRect_CI4(&gMasterDisp, D_blue_marine_3000090, D_blue_marine_3000120, 32, 9, x + layoutScale, y, layoutScale, layoutScale);
             break;
     }
 }
@@ -3618,7 +3670,31 @@ void HUD_VS_Radar(void) {
     HUD_Radar();
 }
 
+// Use the game's message-window texture and font to group the original
+// instruments. The middle of the panel is reserved for contextual radar and boss information.
+static void HUD_InstrumentPanel_Draw(void) {
+    RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
+    gDPSetPrimColor(gMasterDisp++, 0, 0, 44, 65, 140, 120);
+    HUD_MsgWindowBg_Draw(10.0f, 7.0f, 300.0f / 24.0f, 66.0f / 17.0f);
+    HUD_MsgWindowBg_Draw(10.0f, 79.0f, 82.0f / 24.0f, 65.0f / 17.0f);
+    RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
+    gDPSetPrimColor(gMasterDisp++, 0, 0, 190, 215, 255, 255);
+    Graphics_DisplaySmallText(20, 10, 1.0f, 1.0f, "SHIELD");
+    if (gLevelMode != LEVELMODE_TURRET) {
+        Graphics_DisplaySmallText(20, 41, 1.0f, 1.0f, "BOOST");
+        Graphics_DisplaySmallText(168, 48, 1.0f, 1.0f, "BOMBS");
+    }
+    if (gCurrentLevel != LEVEL_TRAINING) {
+        Graphics_DisplaySmallText(168, 18, 1.0f, 1.0f, "LIVES");
+    }
+    Graphics_DisplaySmallText(20, 82, 1.0f, 1.0f, "HITS");
+    Graphics_DisplaySmallText(20, 119, 1.0f, 1.0f, "RINGS");
+}
+
 void HUD_SinglePlayer(void) {
+    if (DualScreen_IsDrawingHud() && D_hud_80161708 != 0) {
+        HUD_InstrumentPanel_Draw();
+    }
     CALL_CANCELLABLE_EVENT(DrawRadarHUDEvent){
         if (gPlayState != PLAY_PAUSE) {
             HUD_Radar();
@@ -3628,10 +3704,15 @@ void HUD_SinglePlayer(void) {
     RCP_SetupDL_36();
     if ((gLevelMode != LEVELMODE_TURRET) && (D_hud_80161708 != 0)) {
         CALL_CANCELLABLE_EVENT(DrawBoostGaugeHUDEvent) {
-            HUD_BoostGauge_Draw(246.0f, 28.0f);
+            if (DualScreen_IsDrawingHud()) {
+                HUD_BoostGauge_Draw(20.0f, 52.0f);
+            } else {
+                HUD_BoostGauge_Draw(246.0f, 28.0f);
+            }
         }
         CALL_CANCELLABLE_EVENT(DrawBombCounterHUDEvent) {
-            HUD_BombCounter_Draw(250.0f, 38.0f);
+            HUD_BombCounter_Draw(DualScreen_IsDrawingHud() ? 214.0f : 250.0f,
+                                 DualScreen_IsDrawingHud() ? 42.0f : 38.0f);
         }
     }
 
@@ -3641,11 +3722,12 @@ void HUD_SinglePlayer(void) {
 
     if (D_hud_80161708 != 0) {
         CALL_CANCELLABLE_EVENT(DrawGoldRingsHUDEvent) {
-            HUD_Shield_GoldRings_Score(24.0f, 30.0f);
+            HUD_Shield_GoldRings_Score(DualScreen_IsDrawingHud() ? 20.0f : 24.0f,
+                                       DualScreen_IsDrawingHud() ? 92.0f : 30.0f);
         }
         CALL_CANCELLABLE_EVENT(DrawLivesCounterHUDEvent) {
             if (gCurrentLevel != LEVEL_TRAINING) {
-                HUD_LivesCount2_Draw(248.0f, 11.0f, gLifeCount[gPlayerNum]);
+                HUD_LivesCount2_Draw(DualScreen_IsDrawingHud() ? 216.0f : 248.0f, 11.0f, gLifeCount[gPlayerNum]);
             }
         }
     }
@@ -3770,6 +3852,9 @@ void HUD_Draw(void) {
         HUD_SinglePlayer();
     }
     HUD_RadioDamage();
+    if (gPlayState == PLAY_PAUSE && DualScreen_IsDrawingHud()) {
+        DualScreen_End(&gMasterDisp);
+    }
     HUD_PauseScreen_Update();
     gDPSetTextureFilter(gMasterDisp++, G_TF_BILERP);
     CALL_EVENT(DrawGlobalHUDPostEvent);
@@ -5526,6 +5611,7 @@ void HUD_Score_Draw(f32 x, f32 y) {
     f32 x1;
     f32 y1;
     f32 xScale;
+    f32 layoutScale = DualScreen_UIScale();
 
     x = OTRGetRectDimensionFromLeftEdgeOverride(x);
 
@@ -5545,7 +5631,7 @@ void HUD_Score_Draw(f32 x, f32 y) {
     for (i /= 10, j = 0; i != 1; i /= 10, j++) {
         xScale = 1.0f;
         x1 = x;
-        y1 = y + 3.0f;
+        y1 = y + 3.0f * layoutScale;
 
         temp = temp3 / i;
         temp2 = temp4 / i;
@@ -5555,7 +5641,7 @@ void HUD_Score_Draw(f32 x, f32 y) {
                 D_hud_80161720[j] += 0.4f;
                 if (D_hud_80161720[j] <= 0.9f) {
                     xScale = D_hud_80161720[j];
-                    x1 += 8.0f * xScale;
+                    x1 += 8.0f * xScale * layoutScale;
                     xScale = 1.0f - xScale;
                 }
 
@@ -5577,36 +5663,36 @@ void HUD_Score_Draw(f32 x, f32 y) {
                         temp2 = 0;
                     }
                     xScale = 2.0f - D_hud_80161720[j];
-                    x1 += 8.0f * xScale;
+                    x1 += 8.0f * xScale * layoutScale;
                     xScale = 1.0f - xScale;
                 }
                 temp = temp2;
             }
 
             if (xScale != 0.0f) {
-                Lib_TextureRect_IA8(&gMasterDisp, D_800D24DC[temp], 16, 15, x1, y1, xScale, 1.0f);
+                Lib_TextureRect_IA8(&gMasterDisp, D_800D24DC[temp], 16, 15, x1, y1, xScale * layoutScale, layoutScale);
             }
             boolTemp = true;
         }
 
         if (!boolTemp && (xScale != 0.0f)) {
-            Lib_TextureRect_IA8(&gMasterDisp, D_800D24DC[0], 16, 15, x1, y1, xScale, 1.0f);
+            Lib_TextureRect_IA8(&gMasterDisp, D_800D24DC[0], 16, 15, x1, y1, xScale * layoutScale, layoutScale);
         }
 
-        x += 13.0f;
+        x += 13.0f * layoutScale;
         temp3 %= i;
         temp4 %= i;
     }
 
     xScale = 1.0f;
     x1 = x;
-    y1 = y + 3.0f;
+    y1 = y + 3.0f * layoutScale;
 
     if (temp3 != temp4) {
         D_hud_80161720[j] += 0.4f;
         if (D_hud_80161720[j] <= 0.9f) {
             xScale = D_hud_80161720[j];
-            x1 += 8.0f * xScale;
+            x1 += 8.0f * xScale * layoutScale;
             xScale = 1.0f - xScale;
         }
 
@@ -5628,14 +5714,14 @@ void HUD_Score_Draw(f32 x, f32 y) {
                 temp4 = 0;
             }
             xScale = 2.0f - D_hud_80161720[j];
-            x1 += 8.0f * xScale;
+            x1 += 8.0f * xScale * layoutScale;
             xScale = 1.0f - xScale;
         }
         temp3 = temp4;
     }
 
     if (xScale != 0.0f) {
-        Lib_TextureRect_IA8(&gMasterDisp, D_800D24DC[temp3], 16, 15, x1, y1, xScale, 1.0f);
+        Lib_TextureRect_IA8(&gMasterDisp, D_800D24DC[temp3], 16, 15, x1, y1, xScale * layoutScale, layoutScale);
     }
 
     if ((gHitCount != gDisplayedHitCount) && (D_hud_80161720[0] == 0.0f) && (D_hud_80161720[1] == 0.0f) &&

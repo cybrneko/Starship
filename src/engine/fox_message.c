@@ -1,5 +1,6 @@
 #include "global.h"
 #include "mods.h"
+#include "port/dual/DualScreen.h"
 
 u16* Message_PtrFromId(u16 msgId) {
     s32 i;
@@ -62,16 +63,19 @@ s32 Message_GetCharCount(u16* msgPtr) {
 }
 
 void Message_DisplayChar(Gfx** gfxPtr, u16 msgChar, s32 xpos, s32 ypos) {
+    f32 scale = DualScreen_UIScale();
     gDPLoadTextureBlock_4b((*gfxPtr)++, gTextCharTextures[msgChar >> 2], G_IM_FMT_CI, 16, 13, msgChar % 4U,
                            G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
                            G_TX_NOLOD);
-    gSPWideTextureRectangle((*gfxPtr)++, xpos << 2, ypos << 2, (xpos + 13) << 2, (ypos + 13) << 2, G_TX_RENDERTILE, 64, 0,
-                        1024, 1024);
+    gSPWideTextureRectangle((*gfxPtr)++, xpos << 2, ypos << 2, (s32)((xpos + 13 * scale) * 4),
+                            (s32)((ypos + 13 * scale) * 4), G_TX_RENDERTILE, 64, 0,
+                            (s32)(1024 / scale), (s32)(1024 / scale));
 }
 
 bool Message_DisplayText(Gfx** gfxPtr, u16* msgPtr, s32 xPos, s32 yPos, s32 len) {
-    s32 xChar = xPos;
-    s32 yChar = yPos;
+    f32 xChar = xPos;
+    f32 yChar = yPos;
+    f32 scale = DualScreen_UIScale();
     s32 i;
     bool print;
 
@@ -89,7 +93,7 @@ bool Message_DisplayText(Gfx** gfxPtr, u16* msgPtr, s32 xPos, s32 yPos, s32 len)
         switch (msgPtr[i]) {
             case MSGCHAR_NWL:
                 xChar = xPos;
-                yChar += 13;
+                yChar += 13 * scale;
                 break;
             case MSGCHAR_CLF:
             case MSGCHAR_CUP:
@@ -97,14 +101,14 @@ bool Message_DisplayText(Gfx** gfxPtr, u16* msgPtr, s32 xPos, s32 yPos, s32 len)
             case MSGCHAR_CDN:
                 gDPSetPrimColor((*gfxPtr)++, 0x00, 0x00, 255, 255, 0, 255);
                 Message_DisplayChar(gfxPtr, msgPtr[i], xChar, yChar);
-                xChar += 14;
+                xChar += 14 * scale;
                 print = true;
                 gDPSetPrimColor((*gfxPtr)++, 0x00, 0x00, 255, 255, 255, 255);
                 break;
             case MSGCHAR_SPC:
             default:
                 Message_DisplayChar(gfxPtr, msgPtr[i], xChar, yChar);
-                xChar += 7;
+                xChar += 7 * scale;
                 print = true;
                 break;
             case MSGCHAR_NP2:

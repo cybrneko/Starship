@@ -1,4 +1,5 @@
 #include "global.h"
+#include "port/dual/DualScreen.h"
 #include "assets/ast_text.h"
 #include "sf64_tagging.h"
 
@@ -889,6 +890,7 @@ void Graphics_DisplayHUDNumber(s32 xPos, s32 yPos, s32 number) {
     u16* hudNumberPal[] = { D_10106A0, D_10106F0, D_1010740, D_1010790, D_10107E0,
                             D_1010830, D_1010880, D_10108D0, D_1010920, D_1010970 };
     s32 place;
+    f32 layoutScale = DualScreen_UIScale();
     s32 startNumber = false;
 
     number %= 10000000;
@@ -896,14 +898,14 @@ void Graphics_DisplayHUDNumber(s32 xPos, s32 yPos, s32 number) {
     for (place = 1000000; place != 1; place /= 10) {
         if ((number / place != 0) || (startNumber == true)) {
             Lib_TextureRect_CI4(&gMasterDisp, hudNumberTex[number / place], hudNumberPal[number / place], 16, 8, xPos,
-                                yPos, 1.0f, 1.0f);
+                                yPos, layoutScale, layoutScale);
             startNumber = true;
-            xPos += 9;
+            xPos += 9 * layoutScale;
             number %= place;
         }
     }
     Lib_TextureRect_CI4(&gMasterDisp, hudNumberTex[number / place], hudNumberPal[number / place], 16, 8, xPos, yPos,
-                        1.0f, 1.0f);
+                        layoutScale, layoutScale);
 }
 
 u8* sSmallNumberTex[] = { aSmallText_0, aSmallText_1, aSmallText_2, aSmallText_3, aSmallText_4,

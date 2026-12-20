@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <algorithm>
 #include <array>
+#include <vector>
 
 using Clock = std::chrono::steady_clock;
 
@@ -170,23 +171,39 @@ struct BottomDisplay::Connection {
         return nullptr;
     }
 
-    void Present(const uint16_t* pixels, int srcWidth, int srcHeight) {
+    void Present(const uint8_t* pixels, int srcWidth, int srcHeight) {
         auto* buffer = Available();
         if (!buffer) return;
-        std::fill_n(buffer->pixels, width * height, 0xff000000u);
         if (pixels) {
             const int w = std::min(width, height * srcWidth / srcHeight);
             const int h = std::min(height, width * srcHeight / srcWidth);
             const int left = (width - w) / 2, top = (height - h) / 2;
+            std::vector<int> columns(w);
+            for (int x = 0; x < w; x++) columns[x] = x * srcWidth / w * 4;
+            std::fill_n(buffer->pixels, top * width, 0xff000000u);
+            int previousY = -1;
+            const uint32_t* previousRow = nullptr;
             for (int y = 0; y < h; y++) {
-                const auto* src = pixels + (y * srcHeight / h) * srcWidth;
-                auto* dst = buffer->pixels + (top + y) * width + left;
-                for (int x = 0; x < w; x++) {
-                    uint16_t p = src[x * srcWidth / w];
-                    uint32_t r = (p >> 11) & 31, g = (p >> 6) & 31, b = (p >> 1) & 31;
-                    dst[x] = 0xff000000u | ((r * 255 / 31) << 16) | ((g * 255 / 31) << 8) | (b * 255 / 31);
+                const int sourceY = y * srcHeight / h;
+                auto* row = buffer->pixels + (top + y) * width;
+                auto* dst = row + left;
+                std::fill_n(row, left, 0xff000000u);
+                std::fill_n(dst + w, width - left - w, 0xff000000u);
+                if (previousY == sourceY) {
+                    std::memcpy(dst, previousRow, w * sizeof(*dst));
+                } else {
+                    const auto* src = pixels + sourceY * srcWidth * 4;
+                    for (int x = 0; x < w; x++) {
+                        const uint8_t* p = src + columns[x];
+                        dst[x] = 0xff000000u | (uint32_t(p[0]) << 16) | (uint32_t(p[1]) << 8) | p[2];
+                    }
                 }
+                previousY = sourceY;
+                previousRow = dst;
             }
+            std::fill_n(buffer->pixels + (top + h) * width, (height - top - h) * width, 0xff000000u);
+        } else {
+            std::fill_n(buffer->pixels, width * height, 0xff000000u);
         }
         // A new buffer identity is required for Gamescope's shm texture cache.
         // Reuse only the storage once the compositor releases it.
@@ -261,7 +278,7 @@ void BottomDisplay::Poll() {
 }
 bool BottomDisplay::Ready() const { return connection && connection->presented; }
 bool BottomDisplay::CanPresent() const { return Ready() && connection->Available(); }
-void BottomDisplay::Present(const uint16_t* pixels, int width, int height) {
+void BottomDisplay::Present(const uint8_t* pixels, int width, int height) {
     if (connection) connection->Present(pixels, width, height);
 }
 #else
@@ -271,5 +288,5 @@ BottomDisplay::~BottomDisplay() = default;
 void BottomDisplay::Poll() {}
 bool BottomDisplay::Ready() const { return false; }
 bool BottomDisplay::CanPresent() const { return false; }
-void BottomDisplay::Present(const uint16_t*, int, int) {}
+void BottomDisplay::Present(const uint8_t*, int, int) {}
 #endif
