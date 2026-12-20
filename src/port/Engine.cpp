@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "dual/DualScreen.h"
 #include "ui/ImguiUI.h"
 #include "StringHelper.h"
 
@@ -309,6 +310,7 @@ void GameEngine::Create() {
 }
 
 void GameEngine::Destroy() {
+    DualScreen_Shutdown();
     PortEnhancements_Exit();
     AudioExit();
     for (auto ptr : MemoryPool) {
@@ -466,7 +468,9 @@ void GameEngine::RunCommands(Gfx* Commands, const std::vector<std::unordered_map
     interpreter->mInterpolationIndex = 0;
 
     for (const auto& m : mtx_replacements) {
-        wnd->DrawAndRunGraphicsCommands(Commands, m);
+        if (wnd->DrawAndRunGraphicsCommands(Commands, m)) {
+            DualScreen_Present();
+        }
         interpreter->mInterpolationIndex++;
     }
 
@@ -746,6 +750,7 @@ extern "C" uint32_t OTRGetCurrentHeight() {
 }
 
 extern "C" float OTRGetHUDAspectRatio() {
+    if (DualScreen_IsDrawingHud()) return 4.0f / 3.0f;
     if (CVarGetInteger("gHUDAspectRatio.Enabled", 0) == 0 || CVarGetInteger("gHUDAspectRatio.X", 0) == 0 || CVarGetInteger("gHUDAspectRatio.Y", 0) == 0) {
         return GameEngine_GetAspectRatio();
     }

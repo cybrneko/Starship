@@ -281,6 +281,29 @@ include_directories(
 )
 
 add_subdirectory(libultraship ${CMAKE_CURRENT_SOURCE_DIR}/libultraship)
+# Armada's secondary Gamescope exposes a private Wayland client connection.
+option(STARSHIP_BOTTOM_WAYLAND "Enable the Armada secondary display" ON)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND STARSHIP_BOTTOM_WAYLAND)
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(BOTTOM_WAYLAND QUIET IMPORTED_TARGET wayland-client)
+        pkg_get_variable(BOTTOM_PROTOCOLS wayland-protocols pkgdatadir)
+        find_program(BOTTOM_WAYLAND_SCANNER wayland-scanner)
+        if(BOTTOM_WAYLAND_FOUND AND BOTTOM_PROTOCOLS AND BOTTOM_WAYLAND_SCANNER)
+            set(BOTTOM_XDG_XML ${BOTTOM_PROTOCOLS}/stable/xdg-shell/xdg-shell.xml)
+            set(BOTTOM_XDG_HEADER ${CMAKE_CURRENT_BINARY_DIR}/xdg-shell-client.h)
+            set(BOTTOM_XDG_CODE ${CMAKE_CURRENT_BINARY_DIR}/xdg-shell-protocol.c)
+            add_custom_command(OUTPUT ${BOTTOM_XDG_HEADER} ${BOTTOM_XDG_CODE}
+                COMMAND ${BOTTOM_WAYLAND_SCANNER} client-header ${BOTTOM_XDG_XML} ${BOTTOM_XDG_HEADER}
+                COMMAND ${BOTTOM_WAYLAND_SCANNER} private-code ${BOTTOM_XDG_XML} ${BOTTOM_XDG_CODE}
+                DEPENDS ${BOTTOM_XDG_XML} VERBATIM)
+            target_sources(${PROJECT_NAME} PRIVATE ${BOTTOM_XDG_HEADER} ${BOTTOM_XDG_CODE})
+            set_source_files_properties(src/port/dual/BottomDisplay.cpp src/port/dual/DualScreen.cpp
+                PROPERTIES COMPILE_DEFINITIONS STARSHIP_BOTTOM_WAYLAND)
+            target_link_libraries(${PROJECT_NAME} PRIVATE PkgConfig::BOTTOM_WAYLAND)
+        endif()
+    endif()
+endif()
 add_dependencies(${PROJECT_NAME} libultraship)
 target_link_libraries(${PROJECT_NAME} PRIVATE libultraship)
 

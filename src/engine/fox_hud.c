@@ -4,6 +4,7 @@
 #include "port/interpolation/FrameInterpolation.h"
 #include "port/hooks/Events.h"
 #include "port/mods/PortEnhancements.h"
+#include "port/dual/DualScreen.h"
 
 Vec3f D_801616A0;
 Vec3f D_801616B0;
@@ -2454,7 +2455,14 @@ void HUD_PlayerShieldGauge_Draw(f32 x, f32 y) {
 
 void HUD_PlayerShield_GoldRings(void) {
     HUD_PlayerShieldGauge_Update();
+    bool redirected = false;
+    if (gGameState == GSTATE_PLAY && gDrawMode == DRAW_PLAY && gPlayState == PLAY_UPDATE && gCamCount == 1 && !gVersusMode) {
+        redirected = DualScreen_Begin(&gMasterDisp);
+    }
     HUD_PlayerShieldGauge_Draw(20.0f, 18.0f);
+    if (redirected) {
+        DualScreen_End(&gMasterDisp);
+    }
     HUD_GoldRings_Draw();
 }
 

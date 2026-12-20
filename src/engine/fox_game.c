@@ -1,5 +1,6 @@
 #include "prevent_bss_reordering.h"
 #include "global.h"
+#include "port/dual/DualScreen.h"
 #include "sf64dma.h"
 #include "assets/ast_logo.h"
 #include "mods.h"
@@ -347,6 +348,8 @@ void Game_Update(void) {
     s32 i;
     u8 partialFill;
     u8 soundMode;
+
+    DualScreen_NewFrame();
 
     // @port: @event: Call GamePreUpdateEvent
     CALL_EVENT(GamePreUpdateEvent);
