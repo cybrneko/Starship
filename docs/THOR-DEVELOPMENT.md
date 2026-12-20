@@ -240,6 +240,11 @@ also available.
 - An independent ARM64 Wayland test acquired a 1240x1080 fullscreen
   surface and submitted changing test pixels; 54 frames in five seconds
   while the native build was running. The surface released on exit.
+- An ARM64 test of the actual BottomDisplay class used a private empty
+  runtime directory. Connection failure logged the primary-HUD fallback,
+  Ready and CanPresent remained false, and repeated polls and presentation
+  attempts completed without a crash. This verifies acquisition failure
+  without disrupting the live Armada display sessions.
 - Actual Corneria upper/lower captures and the user's physical inspection
   verified that the original player shield moved to the lower display.
   The initial prototype had a stale gauge, fixed by clearing the actual
@@ -290,6 +295,8 @@ also available.
   maintain the former right margin. The user tested the revised
   positions in Katina and preferred the original right-hand radar and
   center-column boss gauge, so those positions were restored.
+  The rebuilt executable had the identical SHA-256 hash as the verified
+  Sector Y instrument-panel build.
   The later Katina mission-start checkpoint retained the two completed
   planets (123 and 77 hits), 200 total hits, five lives, seven saved
   rings, single lasers, and the damaged teammates' shield values.
