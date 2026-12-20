@@ -3680,6 +3680,23 @@ void HUD_VS_Radar(void) {
     HUD_Radar();
 }
 
+// Use the original boost bar and frame without advancing boost-meter state.
+static void HUD_DeviceBatteryGauge_Draw(const DualScreenDeviceStatus* status, f32 x, f32 y) {
+    RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
+    if (status->batteryState == DUAL_BATTERY_CHARGING) {
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 100, 255, 140, 255);
+    } else {
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 225, 225, 255, 255);
+    }
+    if (status->batteryPercent > 0) {
+        TextureRect_CI8_2(&gMasterDisp, aBoostGaugeCoolTex, aBoostGaugeCoolTLUT, 40, 5, x + 1.3f, y + 1.5f,
+                          0.65f, 0.75f, 40.0f * status->batteryPercent / 100.0f, 5.0f);
+    }
+    RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
+    gDPSetPrimColor(gMasterDisp++, 0, 0, 190, 215, 255, 255);
+    HUD_BoostGaugeFrame_Draw(x, y, 0.65f, 0.75f);
+}
+
 void DualScreen_DrawDeviceStatus(void) {
     const DualScreenDeviceStatus* status = DualScreen_GetDeviceStatus();
     const f32 textScale = 0.75f;
@@ -3709,26 +3726,44 @@ void DualScreen_DrawDeviceStatus(void) {
                                   status->batteryState == DUAL_BATTERY_CHARGING ? "CHG" : "FULL");
     }
 
-    // Reuse the original boost bar texture and frame without invoking any
-    // of the gameplay boost-meter state changes.
-    RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
-    if (status->batteryState == DUAL_BATTERY_CHARGING) {
-        gDPSetPrimColor(gMasterDisp++, 0, 0, 100, 255, 140, 255);
-    } else {
-        gDPSetPrimColor(gMasterDisp++, 0, 0, 225, 225, 255, 255);
-    }
-    if (status->batteryPercent > 0) {
-        TextureRect_CI8_2(&gMasterDisp, aBoostGaugeCoolTex, aBoostGaugeCoolTLUT, 40, 5, 221.3f, 253.5f,
-                          0.65f, 0.75f, 40.0f * status->batteryPercent / 100.0f, 5.0f);
-    }
-    RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
-    gDPSetPrimColor(gMasterDisp++, 0, 0, 190, 215, 255, 255);
-    HUD_BoostGaugeFrame_Draw(220.0f, 252.0f, 0.65f, 0.75f);
+    HUD_DeviceBatteryGauge_Draw(status, 220.0f, 252.0f);
 
     // The game's small font has no percent glyph.
     snprintf(batteryText, sizeof(batteryText), "%d PCT", status->batteryPercent);
     textX = 298 - (s32) (Graphics_GetSmallTextWidth(batteryText) * textScale);
     Graphics_DisplaySmallText(textX, 252, textScale, textScale, batteryText);
+}
+
+void DualScreen_DrawMapDeviceStatus(void) {
+    const DualScreenDeviceStatus* status = DualScreen_GetDeviceStatus();
+    const s32 margin = 12;
+    const s32 y = DUAL_HUD_HEIGHT - margin - 8;
+    char clockText[6];
+    char batteryText[12];
+    s32 textX;
+
+    RCP_SetupDL(&gMasterDisp, SETUPDL_83_OPTIONAL);
+    gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 0, 255);
+    memcpy(clockText, status->clockText, sizeof(clockText));
+    Graphics_DisplaySmallText(margin, y, 1.0f, 1.0f, clockText);
+
+    if (status->batteryPercent < 0) {
+        return;
+    }
+
+    snprintf(batteryText, sizeof(batteryText), "%d PCT", status->batteryPercent);
+    textX = DUAL_HUD_WIDTH - margin - Graphics_GetSmallTextWidth(batteryText);
+    HUD_DeviceBatteryGauge_Draw(status, textX - 37.0f, y);
+    RCP_SetupDL(&gMasterDisp, SETUPDL_83_OPTIONAL);
+    gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 0, 255);
+    Graphics_DisplaySmallText(textX, y, 1.0f, 1.0f, batteryText);
+
+    if (status->batteryState == DUAL_BATTERY_CHARGING || status->batteryState == DUAL_BATTERY_FULL) {
+        char* chargeText = status->batteryState == DUAL_BATTERY_CHARGING ? "CHG" : "FULL";
+        gDPSetPrimColor(gMasterDisp++, 0, 0, 110, 255, 150, 255);
+        Graphics_DisplaySmallText(DUAL_HUD_WIDTH - margin - Graphics_GetSmallTextWidth(chargeText), y - 11,
+                                  1.0f, 1.0f, chargeText);
+    }
 }
 
 // Use the game's message-window texture and font to group the original

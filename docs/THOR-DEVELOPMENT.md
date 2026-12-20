@@ -148,7 +148,7 @@ uses its own single-sample color/depth target.
 `HUD_DrawBossHealth`, and `AllRange_DrawCountdown` calls for one-camera
 single-player gameplay. `HUD_EdgeArrows_Update`, reticles, lock-on marks,
 help alerts and glare/fades stay associated with the gameplay scene.
-The original full-screen mission-result, briefing, map, title, training
+The original full-screen mission-result, briefing, title, training
 menu and ending screens use the upper target. Versus stays on the upper
 screen. The pause menu stays on the upper screen while the lower display
 holds the last complete gameplay HUD. This preserves the original radio
@@ -193,6 +193,22 @@ The player shield and radio teammate health bar account for the
 transparent margins of the original shield cap. Each of the three
 instrument columns shares a visible left alignment, and the radio typewriter
 maintains fractional glyph positions through display-list generation.
+
+The interactive campaign map also uses the independent HUD framebuffer.
+`Map_Draw` redirects the original `Map_801A9DE8` campaign status and
+`Map_RestartLevelLifeDown_Draw` sequence when the original status is
+visible. The hit totals and remaining Arwings sit along the top. The
+original seven-slot route strip is centered across the middle, including
+the 3D planet models, flashing selection, colored links, medals, mission
+hit counts, and teammate indicators. A translated perspective viewport
+aligns the models with their original 2D frames. The lower panel has a
+black background, with a yellow map-font clock at the bottom left and
+battery percentage, boost gauge assets, and charging indicator at the
+bottom right. The original map and route-choice controls use the upper
+screen. Dual-screen map overview cameras orbit the system's central
+point at the original distance of 3375 game units, with the original orientation
+and camera controls. The mission travel animation returns to that
+overview. Single-screen map entry uses the original camera parameters.
 
 `GameEngine::RunCommands` replays original display lists for interpolated
 frames. `DualScreen_Present` runs after a successful interpreted frame,
@@ -320,6 +336,22 @@ the original direct Venom transition. A Z shortcut is also available.
   preserved. The checkpoint remained in map-selection mode afterward.
   The user also confirmed that the original Proceed / Change Course /
   Retry Course menu was available on the restored map.
+- The dual-screen map was tested in the restored Solar campaign on
+  Ariadne. The first build showed the original counters, colored route
+  links, labels, scores, teammate indicators, clock, and battery meter
+  in the intended positions. Its 3D planet icons were outside the
+  framebuffer because the translated viewport used the primary Y
+  convention. Correcting the offscreen Y origin restored the planet
+  models inside the original boxes. Captures confirmed the upper map
+  was centered on Solar, and the user approved the display arrangement.
+  The user preferred the original 3375-unit overview zoom to the initial
+  4200-unit adjustment, so the original distance was restored. The final
+  native build captured Solar at the center of the upper 1920x1080 view
+  at the original zoom, with the lower 1240x1080 view showing all seven
+  route boxes, planet icons, 278 hits, five lives, and live yellow device
+  status text. Captures with and without the Solar model verified its
+  original flashing behavior. The game-over and retry animation paths
+  still need a hands-on test in the new map layout.
 - A fullscreen 1920x1080 Sector Y pause capture showed the game and
   original pause menu on the upper screen and the enlarged HUD frozen
   on the 1240x1080 lower display. The user liked the radio size and

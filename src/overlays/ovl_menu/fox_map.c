@@ -7,6 +7,7 @@
 #include "mods.h"
 #include "global.h"
 #include "port/campaign/Campaign.h"
+#include "port/dual/DualScreen.h"
 #include "fox_map.h"
 #include "fox_option.h"
 #include "sf64save.h"
@@ -1573,6 +1574,29 @@ void Map_Setup_GameOver(void) {
     sMapState = MAP_GAME_OVER;
 }
 
+static void Map_GetOverviewCamera(Vec3f* target, f32* distance) {
+    *distance = 3375.0f;
+    if (DualScreen_IsAvailable()) {
+        // The original orbit is offset toward space reserved for the route
+        // strip. Center it on Solar while preserving the original zoom.
+        target->x = target->y = target->z = 0.0f;
+    } else {
+        target->x = -150.55215f;
+        target->y = -489.68f;
+        target->z = 0.0f;
+    }
+}
+
+static void Map_SetOverviewCamera(void) {
+    Vec3f target;
+    Map_GetOverviewCamera(&target, &D_menu_801CDA14);
+    sMapCamAtX = target.x;
+    sMapCamAtY = target.y;
+    sMapCamAtZ = target.z;
+    Map_SetCamRot(sMapCamAtX, sMapCamAtY, sMapCamAtZ, &sMapCamEyeX, &sMapCamEyeY, &sMapCamEyeZ, D_menu_801CDA14,
+                  D_menu_801CDA0C + D_menu_801CDA18, D_menu_801CDA10 + D_menu_801CDA1C);
+}
+
 static void Map_SetupCampaignIdle(CampaignMapSelection selection) {
     s32 i;
     s32 path;
@@ -1633,6 +1657,7 @@ static void Map_SetupCampaignIdle(CampaignMapSelection selection) {
     if (gMissionNumber > 0) {
         gLastGameState = GSTATE_PLAY;
     }
+    Map_SetOverviewCamera();
     sMapState = MAP_IDLE;
 }
 
@@ -1914,6 +1939,7 @@ bool Map_PlanetSaveSlot_Setup(LevelId levelId, PlanetSaveSlotTypes type) {
 }
 
 void Map_Update(void) {
+    s32 previousState = sMapState;
     Map_PositionPlanets();
     Map_PlanetOrderZpos();
     Map_Fade_Update();
@@ -1958,6 +1984,10 @@ void Map_Update(void) {
             break;
     }
 
+    if (sMapState == MAP_IDLE && (previousState == MAP_PROLOGUE || previousState == MAP_LYLAT_CARD)) {
+        Map_SetOverviewCamera();
+    }
+
     if ((sMapState == MAP_PROLOGUE) || (sMapState == MAP_LYLAT_CARD) || (sMapState == MAP_GAME_OVER) ||
         (sMapState == MAP_IDLE)) {
         Map_SetCamRot(sMapCamAtX, sMapCamAtY, sMapCamAtZ, &sMapCamEyeX, &sMapCamEyeY, &sMapCamEyeZ, D_menu_801CDA14,
@@ -1971,9 +2001,15 @@ void Map_Update(void) {
     }
 }
 
+static bool Map_ShowCampaignStatus(void) {
+    return D_menu_801CD978 != 0 || sMapState == MAP_IDLE || sMapState == MAP_PATH_CHANGE ||
+           (sMapState == MAP_GAME_OVER && sMapSubState == 2);
+}
+
 void Map_Draw(void) {
     s32 i;
     s32* ptr;
+    bool bottomStatus;
 
     Matrix_Push(&gGfxMatrix);
     Matrix_LookAt(gGfxMatrix, sMapCamEyeX, sMapCamEyeY, sMapCamEyeZ, sMapCamAtX, sMapCamAtY, sMapCamAtZ, sMapCamUpX,
@@ -2034,9 +2070,17 @@ void Map_Draw(void) {
         Map_801A9A8C();
     }
 
+    bottomStatus = gGameState == GSTATE_MAP && sMapState != MAP_GAME_OVER && Map_ShowCampaignStatus() &&
+                   DualScreen_Begin(&gMasterDisp);
+    if (bottomStatus) {
+        DualScreen_SetMapViewport(&gMasterDisp, false);
+    }
     Map_801A9DE8();
-
     Map_RestartLevelLifeDown_Draw();
+    if (bottomStatus) {
+        DualScreen_DrawMapDeviceStatus();
+        DualScreen_End(&gMasterDisp);
+    }
 
     if ((sMapState == MAP_GAME_OVER) && (sMapSubState == 1)) {
         Map_GameOver_Draw();
@@ -2818,6 +2862,7 @@ void Map_801A2674(void) {
 }
 
 void Map_801A281C(void) {
+    Vec3f overviewTarget;
     gFillScreenRed = 0;
     gFillScreenGreen = 0;
     gFillScreenBlue = 0;
@@ -2854,14 +2899,11 @@ void Map_801A281C(void) {
     D_menu_801CEEE8[5].y = D_menu_801CEEE8[4].y = D_menu_801CEEE8[3].y = D_menu_801CEEE8[2].y;
     D_menu_801CEEE8[5].z = D_menu_801CEEE8[4].z = D_menu_801CEEE8[3].z = D_menu_801CEEE8[2].z;
 
-    D_menu_801CEF58[7].x = D_menu_801CEF58[6].x = -150.55215f;
-    D_menu_801CEF58[7].y = D_menu_801CEF58[6].y = -489.68f;
-    D_menu_801CEF58[7].z = D_menu_801CEF58[6].z = 0.0f;
+    Map_GetOverviewCamera(&overviewTarget, &D_menu_801CDA14);
+    D_menu_801CEF58[7] = D_menu_801CEF58[6] = overviewTarget;
 
     D_menu_801CDA0C = -42.750008f;
     D_menu_801CDA10 = -9.849999f;
-    D_menu_801CDA14 = 3375.0f; // 15^3
-
     Map_SetCamRot(D_menu_801CEF58[6].x, D_menu_801CEF58[6].y, D_menu_801CEF58[6].z, &D_menu_801CEEE8[6].x,
                   &D_menu_801CEEE8[6].y, &D_menu_801CEEE8[6].z, D_menu_801CDA14, D_menu_801CDA0C, D_menu_801CDA10);
 
@@ -5629,8 +5671,7 @@ void Map_801A9A8C(void) {
 void Map_801A9DE8(void) {
     s32 mask;
 
-    if ((D_menu_801CD978 == 0) && !((sMapState == MAP_IDLE) || (sMapState == MAP_PATH_CHANGE) ||
-                                    ((sMapState == MAP_GAME_OVER) && (sMapSubState == 2)))) {
+    if (!Map_ShowCampaignStatus()) {
         return;
     }
 
@@ -5641,7 +5682,7 @@ void Map_801A9DE8(void) {
     }
 
     if ((gGameFrameCount & mask) != 0) {
-        Map_RemainingLives_Draw(254, 16, gLifeCount[gPlayerNum]);
+        Map_RemainingLives_Draw(254 + (DualScreen_IsDrawingHud() ? DUAL_MAP_X_OFFSET : 0), 16, gLifeCount[gPlayerNum]);
     }
 
     if ((gLastGameState == GSTATE_PLAY) || (gLastGameState == GSTATE_GAME_OVER)) {
@@ -5654,14 +5695,15 @@ void Map_801A9DE8(void) {
 }
 
 void Map_TotalHits_Draw(void) {
+    s32 xOffset = DualScreen_IsDrawingHud() ? DUAL_MAP_X_OFFSET : 0;
     RCP_SetupDL(&gMasterDisp, SETUPDL_83_OPTIONAL);
 
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 0, 255);
 
-    Graphics_DisplaySmallText(24, 14, 1.0f, 1.0f, "TOTAL HITS");
-    Graphics_DisplaySmallNumber(71 - (HUD_CountDigits(gTotalHits) * 8), 24, gTotalHits);
-    Graphics_DisplaySmallText(143, 14, 1.0f, 1.0f, "TOP");
-    Graphics_DisplaySmallNumber(167 - (HUD_CountDigits(D_menu_801CD83C) * 8), 24, D_menu_801CD83C);
+    Graphics_DisplaySmallText(24 + xOffset, 14, 1.0f, 1.0f, "TOTAL HITS");
+    Graphics_DisplaySmallNumber(71 + xOffset - (HUD_CountDigits(gTotalHits) * 8), 24, gTotalHits);
+    Graphics_DisplaySmallText(143 + xOffset, 14, 1.0f, 1.0f, "TOP");
+    Graphics_DisplaySmallNumber(167 + xOffset - (HUD_CountDigits(D_menu_801CD83C) * 8), 24, D_menu_801CD83C);
 }
 
 void Map_801A9FD4(bool arg0) {
@@ -5670,6 +5712,8 @@ void Map_801A9FD4(bool arg0) {
     f32 var_fs0, var_fs1;
     s32 pad[2];
     f32 temp = 16.0f;
+    f32 xOffset = DualScreen_IsDrawingHud() ? DUAL_MAP_X_OFFSET : 0.0f;
+    f32 yOffset = DualScreen_IsDrawingHud() ? DUAL_MAP_ROUTE_Y_OFFSET : 0.0f;
 
     if (arg0) {
         curMission = gMissionNumber;
@@ -5697,15 +5741,17 @@ void Map_801A9FD4(bool arg0) {
     Matrix_LookAt(gGfxMatrix, 0.0f, 0.0f, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, MTXF_APPLY);
 
     Matrix_SetGfxMtx(&gMasterDisp);
+    DualScreen_SetMapViewport(&gMasterDisp, true);
 
     for (var_fs0 = 0.0f, var_fs1 = -41.5f, i = 0; i < curMission; i++, var_fs0 += 24.0f + temp, var_fs1 += 13.8f) {
         if (gMissionPlanet[i] != PLANET_NONE) {
-            Map_PathInfo_Draw(i, 28.0f + var_fs0, 182.0f, gMissionPlanet[i]);
+            Map_PathInfo_Draw(i, 28.0f + var_fs0 + xOffset, 182.0f + yOffset, gMissionPlanet[i]);
             Map_PathPlanet_Draw(i, var_fs1, -25.4f, gMissionPlanet[i]);
         }
     }
 
     Matrix_Pop(&gGfxMatrix);
+    DualScreen_SetMapViewport(&gMasterDisp, false);
 }
 
 void Map_PathLineBox_Draw(s32 curMission) {
@@ -5715,11 +5761,12 @@ void Map_PathLineBox_Draw(s32 curMission) {
     s32 g;
     s32 b;
     s32 pathId;
-    f32 y = 182.0f;
+    f32 y = 182.0f + (DualScreen_IsDrawingHud() ? DUAL_MAP_ROUTE_Y_OFFSET : 0.0f);
+    f32 xStart = DualScreen_IsDrawingHud() ? DUAL_MAP_X_OFFSET : 0.0f;
     f32 x2 = 16.0f;
     PlanetId* ptr = &gMissionPlanet[0];
 
-    for (x = 0.0f, i = 0; i < 7; i++, x += 24.0f + x2, ptr++) {
+    for (x = xStart, i = 0; i < 7; i++, x += 24.0f + x2, ptr++) {
         RCP_SetupDL(&gMasterDisp, SETUPDL_83_OPTIONAL);
 
         if (i < 6) {

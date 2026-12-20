@@ -11,6 +11,9 @@
 #define DUAL_RADIO_TEAM_Y 78
 #define DUAL_STATUS_LEFT 214
 #define DUAL_STATUS_TOP 235
+// Translate the original 320x240 map interface into the lower panel.
+#define DUAL_MAP_X_OFFSET ((DUAL_HUD_WIDTH - 320) / 2)
+#define DUAL_MAP_ROUTE_Y_OFFSET (DUAL_HUD_HEIGHT / 2 - 199)
 
 typedef enum {
     DUAL_BATTERY_NORMAL,
@@ -31,6 +34,7 @@ extern "C" {
 // Called once before Starship builds the original display list.
 void DualScreen_NewFrame(void);
 void DualScreen_SetPaused(int paused);
+int DualScreen_IsAvailable(void);
 // Append a target switch to the deferred display list. Return true if redirected.
 int DualScreen_Begin(Gfx** displayList);
 void DualScreen_End(Gfx** displayList);
@@ -38,8 +42,10 @@ int DualScreen_IsDrawingHud(void);
 float DualScreen_UIScale(void);
 void DualScreen_SetViewport(Gfx** displayList, int orthographic);
 void DualScreen_SetRadarViewport(Gfx** displayList);
+void DualScreen_SetMapViewport(Gfx** displayList, int route);
 const DualScreenDeviceStatus* DualScreen_GetDeviceStatus(void);
 void DualScreen_DrawDeviceStatus(void);
+void DualScreen_DrawMapDeviceStatus(void);
 
 #ifdef __cplusplus
 }
