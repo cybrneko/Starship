@@ -309,6 +309,17 @@ the original direct Venom transition. A Z shortcut is also available.
   opened the restored interactive map, then proceeded to the mission.
   The subsequent version-2 mission-start file preserved the earlier
   200 total hits, five lives, and both mission results.
+  The user then completed Katina with 78 hits and Mission Accomplished.
+  Before confirming the next course, the actual map-selection
+  checkpoint recorded Solar, all three prior hit counts, 278 total
+  hits, five lives, hyper lasers, one saved gold ring, damaged teammate
+  shields, and the alternate-route outcome. The user exited from the
+  map and relaunched through Continue Campaign. A direct capture of
+  the restored Solar map and the user's confirmation verified that
+  the mission results, selected planet, lives and visible route were
+  preserved. The checkpoint remained in map-selection mode afterward.
+  The user also confirmed that the original Proceed / Change Course /
+  Retry Course menu was available on the restored map.
 - A fullscreen 1920x1080 Sector Y pause capture showed the game and
   original pause menu on the upper screen and the enlarged HUD frozen
   on the 1240x1080 lower display. The user liked the radio size and
