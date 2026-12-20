@@ -59,3 +59,6 @@ src/cn/
 
 properties.h
 mods*/
+*.rom
+campaign-checkpoint.json
+campaign-checkpoint.json.tmp
