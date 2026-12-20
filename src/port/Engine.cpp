@@ -314,7 +314,7 @@ void GameEngine::Destroy() {
     PortEnhancements_Exit();
     AudioExit();
     for (auto ptr : MemoryPool) {
-        free(ptr);
+        delete[] ptr;
     }
     MemoryPool.clear();
 #ifdef __SWITCH__
@@ -369,7 +369,7 @@ void GameEngine::HandleAudioThread() {
 #ifdef PIPE_DEBUG
     std::ofstream outfile("audio.bin", std::ios::binary | std::ios::app);
 #endif
-    while (audio.running) {
+    while (true) {
         {
             std::unique_lock<std::mutex> Lock(audio.mutex);
             while (!audio.processing && audio.running) {
@@ -450,7 +450,7 @@ void GameEngine::AudioExit() {
     }
     audio.cv_to_thread.notify_all();
     // Wait until the audio thread quit
-    audio.thread.join();
+    if (audio.thread.joinable()) audio.thread.join();
 }
 
 void GameEngine::RunCommands(Gfx* Commands, const std::vector<std::unordered_map<Mtx*, MtxF>>& mtx_replacements) {
@@ -849,7 +849,7 @@ extern "C" void* GameEngine_Malloc(size_t size) {
 extern "C" void GameEngine_Free(void* ptr) {
     for (auto it = MemoryPool.begin(); it != MemoryPool.end(); ++it) {
         if (*it == ptr) {
-            free(ptr);
+            delete[] *it;
             MemoryPool.erase(it);
             break;
         }

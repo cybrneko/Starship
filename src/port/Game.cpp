@@ -2,6 +2,15 @@
 
 #include <Fast3D/interpreter.h>
 #include "Engine.h"
+#ifdef __linux__
+#include <csignal>
+namespace {
+volatile std::sig_atomic_t exitRequested = 0;
+void RequestExit(int) {
+    exitRequested = 1;
+}
+}
+#endif
 
 extern "C" {
 #include <sf64mesg.h>
@@ -38,11 +47,24 @@ extern "C"
 int main(int argc, char *argv[]) {
 #endif
     GameEngine::Create();
+#ifdef __linux__
+    // Steam requests termination with a signal. Defer cleanup to the
+    // game thread rather than exiting from an arbitrary signal handler.
+    struct sigaction action = {};
+    action.sa_handler = RequestExit;
+    sigemptyset(&action.sa_mask);
+    sigaction(SIGTERM, &action, nullptr);
+    sigaction(SIGINT, &action, nullptr);
+    sigaction(SIGQUIT, &action, nullptr);
+#endif
     Main_SetVIMode();
     Lib_FillScreen(1);
     Main_Initialize();
     Main_ThreadEntry(NULL);
     while (WindowIsRunning()) {
+#ifdef __linux__
+        if (exitRequested) break;
+#endif
         push_frame();
     }
     GameEngine::Instance->Destroy();
