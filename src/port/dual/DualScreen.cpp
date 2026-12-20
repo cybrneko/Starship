@@ -32,8 +32,9 @@ bool initialized = false;
 bool drawingHud = false;
 bool hudUsed = false;
 bool lastFrameHadHud = false;
-bool idleUsed = false;
-bool idlePresented = false;
+bool idleRequested = false;
+DualScreenIdleMode idleUsed = DUAL_IDLE_NONE;
+DualScreenIdleMode idlePresented = DUAL_IDLE_NONE;
 bool hudPaused = false;
 float savedAspect = HudAspect;
 std::array<uint8_t, HudPixelWidth * HudPixelHeight * 4> pixels;
@@ -57,7 +58,8 @@ Vp mapRouteViewport = { { { 640, 480, G_MAXZ / 2, 0 },
 
 extern "C" void DualScreen_NewFrame() {
     hudUsed = false;
-    idleUsed = false;
+    idleRequested = false;
+    idleUsed = DUAL_IDLE_NONE;
     hudPaused = false;
     if (bottom) bottom->Poll();
 }
@@ -152,9 +154,12 @@ extern "C" int DualScreen_Begin(Gfx** displayList) {
     return true;
 }
 
-extern "C" int DualScreen_BeginIdle(Gfx** displayList) {
-    if (hudUsed || idlePresented || !DualScreen_IsAvailable() || !DualScreen_Begin(displayList)) return false;
-    idleUsed = true;
+extern "C" int DualScreen_BeginIdle(Gfx** displayList, DualScreenIdleMode mode) {
+    if (hudUsed || idleRequested) return false;
+    idleRequested = true;
+    if ((mode != DUAL_IDLE_TITLE && idlePresented == mode) || !DualScreen_IsAvailable() ||
+        !DualScreen_Begin(displayList)) return false;
+    idleUsed = mode;
     return true;
 }
 
@@ -196,7 +201,7 @@ void DualScreen_Present() {
         return;
     }
     if (!bottom->CanPresent()) return;
-    if (idleUsed && idlePresented) return;
+    if (idleUsed != DUAL_IDLE_NONE && idleUsed != DUAL_IDLE_TITLE && idleUsed == idlePresented) return;
     // Preserve the last gameplay instruments while paused, refreshing
     // only the independently rendered device status when its values change.
     const bool refreshPausedStatus = hudUsed && hudPaused && lastFrameHadHud;
@@ -249,7 +254,7 @@ void DualScreen_Present() {
             }
         }
         bottom->Present(pixels.data(), HudPixelWidth, HudPixelHeight);
-        lastFrameHadHud = !idleUsed;
+        lastFrameHadHud = idleUsed == DUAL_IDLE_NONE;
         idlePresented = idleUsed;
         presentedDeviceStatusRevision = deviceStatusRevision;
         nextPresentation = now + std::chrono::milliseconds(33);

@@ -27,6 +27,13 @@ typedef struct {
     DualScreenBatteryState batteryState;
 } DualScreenDeviceStatus;
 
+typedef enum {
+    DUAL_IDLE_NONE,
+    DUAL_IDLE_BLACK,
+    DUAL_IDLE_TITLE,
+    DUAL_IDLE_MENU,
+} DualScreenIdleMode;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -38,7 +45,7 @@ int DualScreen_IsAvailable(void);
 // Append a target switch to the deferred display list. Return true if redirected.
 int DualScreen_Begin(Gfx** displayList);
 // Draw the idle panel only when no other lower-display content is active.
-int DualScreen_BeginIdle(Gfx** displayList);
+int DualScreen_BeginIdle(Gfx** displayList, DualScreenIdleMode mode);
 void DualScreen_End(Gfx** displayList);
 int DualScreen_IsDrawingHud(void);
 float DualScreen_UIScale(void);

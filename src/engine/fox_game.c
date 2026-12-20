@@ -282,6 +282,8 @@ void Game_InitViewport(Gfx** dList, u8 camCount, u8 camIndex) {
     gSPViewport((*dList)++, gViewport++);
 }
 
+static void Game_DrawIdlePanel(DualScreenIdleMode mode);
+
 void Game_Draw(s32 playerNum) {
     FrameInterpolation_StartRecord();
     switch (gDrawMode) {
@@ -290,10 +292,12 @@ void Game_Draw(s32 playerNum) {
         case DRAW_TITLE:
             Background_DrawStarfield();
             OvlMenu_CallFunction(OVLCALL_TITLE_DRAW, NULL);
+            Game_DrawIdlePanel(gStarCount != 0 ? DUAL_IDLE_TITLE : DUAL_IDLE_BLACK);
             break;
         case DRAW_OPTION:
             Background_DrawStarfield();
             OvlMenu_CallFunction(OVLCALL_OPTION_DRAW, NULL);
+            Game_DrawIdlePanel(gStarCount != 0 ? DUAL_IDLE_MENU : DUAL_IDLE_BLACK);
             break;
         case DRAW_MAP:
             Background_DrawStarfield();
@@ -368,13 +372,19 @@ static void Game_DrawCockpitBackground(void) {
                             G_TX_RENDERTILE, 0, 0, 32 * 1024 / DUAL_HUD_WIDTH, 32 * 1024 / DUAL_HUD_HEIGHT);
 }
 
-static void Game_DrawIdlePanel(void) {
+static void Game_DrawIdlePanel(DualScreenIdleMode mode) {
     static u16 emblemMask[64 * 32];
     static bool maskReady = false;
     const f32 emblemScale = 3.0f;
 
-    if (!DualScreen_BeginIdle(&gMasterDisp)) {
+    if (!DualScreen_BeginIdle(&gMasterDisp, mode)) {
         return;
+    }
+
+    if (mode == DUAL_IDLE_TITLE || mode == DUAL_IDLE_MENU) {
+        Matrix_Push(&gGfxMatrix);
+        Background_DrawStarfield();
+        Matrix_Pop(&gGfxMatrix);
     }
 
     if (!maskReady) {
@@ -421,7 +431,7 @@ void Game_Update(void) {
     Game_SetGameState();
     if (gGameStandby) {
         Game_InitStandbyDL(&gUnkDisp1);
-        Game_DrawIdlePanel();
+        Game_DrawIdlePanel(DUAL_IDLE_BLACK);
         gGameStandby = false;
         return;
     }
@@ -707,7 +717,7 @@ void Game_Update(void) {
 
 		gLastPathTexScroll = gPathTexScroll;
     }
-    Game_DrawIdlePanel();
+    Game_DrawIdlePanel(DUAL_IDLE_BLACK);
 }
 
 #if MODS_FPS_COUNTER == 1

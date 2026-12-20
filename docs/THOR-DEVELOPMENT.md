@@ -220,8 +220,13 @@ When no gameplay or map status is being drawn, `Game_DrawIdlePanel`
 draws a very dim red emblem on the cleared black lower framebuffer.
 The original 64x32 red fox texture (`D_GREAT_FOX_E009CB0`) comes from the
 player's archive, and its red chroma supplies the emblem's alpha mask.
-The idle image is submitted
-once per idle transition. Normal HUD and map passes replace it using
+The title and menu screens are exceptions to the black backdrop when
+their original starfield is visible. `Game_Draw` reuses the same
+`Background_DrawStarfield` lower projection used by the map, after the
+original upper title or menu draw. The title sequence animates using the
+original camera and star offsets, while the menu backdrop is submitted
+once and stays static. Black idle images are also submitted once per
+transition. Normal HUD and map passes replace them using
 the existing framebuffer and presenter, and no extracted texture is
 stored in the repository.
 
@@ -392,6 +397,14 @@ the original direct Venom transition. A Z shortcut is also available.
   and an even darker red emblem, so idle starfield drawing was removed.
   A native capture confirmed the centered subdued red emblem surrounded
   by black on the lower screen.
+  The title and menu screens were subsequently given the original
+  starfield as a backdrop. Paired native captures confirmed that the
+  lower starfield changes during the original title sequence and becomes
+  black when the upper sequence moves indoors. The user independently
+  confirmed that the lower movement matches the intro cutscene and
+  approved the main-menu appearance. Two lower-display screenshots
+  taken two seconds apart while the original main menu was open had
+  identical SHA-256 hashes, confirming that its stars remain static.
 - A fullscreen 1920x1080 Sector Y pause capture showed the game and
   original pause menu on the upper screen and the enlarged HUD frozen
   on the 1240x1080 lower display. The user liked the radio size and
