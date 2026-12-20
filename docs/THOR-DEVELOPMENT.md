@@ -485,6 +485,15 @@ the original direct Venom transition. A Z shortcut is also available.
   so the final version draws a single symmetrical switch bank. The
   native build and Katina capture confirmed that the panel filled the
   lower display, and the user approved the appearance on Ariadne.
+  A later review of original ship textures led to the user's selection
+  of the 32x32 Arwing console (`D_arwing_30129F0`). The native build
+  draws the single clamped texture with a subdued tint.
+  Paused Corneria captures confirmed that it fills the lower display
+  beneath the instruments and that the pause menu stays on the upper
+  display. The user preferred this texture and requested slightly more
+  contrast. The tint was increased from RGB 24/30/40 to 28/34/45 and
+  compiled natively. The texture is loaded from the player's existing
+  archive and all tinting is performed by the original render commands.
   An independent native SDL power probe reported the same 93 percent
   as Ariadne's system battery interface. The device-status revision
   built and launched in Katina. The capture showed 15:57 and 92 PCT,
@@ -509,6 +518,11 @@ the original direct Venom transition. A Z shortcut is also available.
   similar occasional unrelated device crashes. The cause is unverified.
   After reboot, the next physical Steam exit and relaunch succeeded,
   and the user confirmed that exit was clean.
+- An intermittent F1 menu issue was investigated in Steam Gaming Mode.
+  A direct F1 X11 event delivered to the focused game window opened the
+  existing libultraship menu and updated its saved visibility setting.
+  The user remapped F1 to another Steam Input button and confirmed that
+  it worked. The precise cause of the former binding issue is unknown.
 
 ## Remaining hardware verification
 
