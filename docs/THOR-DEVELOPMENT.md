@@ -174,6 +174,14 @@ Its three columns group shield/boost, hits/rings and lives/bombs. The
 radio retains its existing scale immediately below that strip. The
 radar is horizontally centered underneath, and the boss gauge and
 countdown have their own spaces beside it.
+The background uses the original 16x32 RGBA16 Arwing switch-bank
+material, `ast_arwing/D_arwing_30147E8`. The player's extracted
+`aAwCockpitViewDL` was inspected to confirm that it directly references
+this texture. The first redirected HUD pass draws it in a single
+uniformly scaled texture rectangle with mirrored columns, upright rows
+and a dark tint so the gauges and messages remain legible. The asset is
+defined for both supported US ROM revisions. No new texture files are
+included in the fork.
 The player shield and radio teammate health bar account for the
 transparent margins of the original shield cap. Each of the three
 instrument columns shares a visible left alignment, and the radio typewriter
@@ -313,6 +321,19 @@ also available.
   capture verified all three columns, the original radio portrait and
   dialogue directly below, and the centered radar with its projected
   team and enemy marks visible across the lower part of its frame.
+  The authentic cockpit-background revision compiled natively on
+  Ariadne. The textures were decoded privately from the player's
+  existing archive for visual review. A paused Katina capture verified
+  that the original console surface rendered beneath the existing HUD
+  on the lower screen. The user found the first preview too bright and
+  requested a stronger control-panel appearance. The second revision
+  darkened the structural material and added the original cockpit
+  instrument and switch panels beside the radar. That revision built
+  successfully and was launched on Ariadne. The user selected the
+  bottom-right switch-bank design as the only background material. The
+  final revision built and launched successfully. Its paused Katina
+  capture verified that the tinted switch-bank texture filled the
+  lower display underneath the original instruments, radio and radar.
 - Steam exits previously showed `double free or corruption (!prev)`.
   Signal handling now defers SIGTERM, SIGINT and SIGQUIT to the main
   loop, joins the audio thread and uses matching `delete[]` for the

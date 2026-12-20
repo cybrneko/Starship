@@ -4,6 +4,7 @@
 #include "port/campaign/Campaign.h"
 #include "sf64dma.h"
 #include "assets/ast_logo.h"
+#include "assets/ast_arwing.h"
 #include "mods.h"
 #include "port/interpolation/FrameInterpolation.h"
 #include "port/hooks/list/EngineEvent.h"
@@ -355,6 +356,17 @@ void Game_SetScene(void) {
     }
 }
 
+static void Game_DrawCockpitBackground(void) {
+    // The original first-person Arwing cockpit uses this switch-bank
+    // texture. Mirror adjacent columns, keeping each row upright.
+    RCP_SetupDL(&gMasterDisp, SETUPDL_76);
+    gDPSetPrimColor(gMasterDisp++, 0, 0, 54, 62, 76, 255);
+    gDPLoadTextureBlock(gMasterDisp++, D_arwing_30147E8, G_IM_FMT_RGBA, G_IM_SIZ_16b, 16, 32, 0,
+                        G_TX_MIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, 4, 5, G_TX_NOLOD, G_TX_NOLOD);
+    gSPWideTextureRectangle(gMasterDisp++, 0, 0, DUAL_HUD_WIDTH * 4, DUAL_HUD_HEIGHT * 4,
+                            G_TX_RENDERTILE, 64, 0, 410, 410);
+}
+
 void Game_Update(void) {
     s32 i;
     u8 partialFill;
@@ -588,6 +600,9 @@ void Game_Update(void) {
                                    gPlayerGlareAlphas[0]);
             if ((gDrawMode == DRAW_PLAY) || (gDrawMode == DRAW_ENDING)) {
                 hudPass = redirectHud && DualScreen_Begin(&gMasterDisp);
+                if (hudPass) {
+                    Game_DrawCockpitBackground();
+                }
                 Radio_Draw();
                 if (gShowHud) {
                     HUD_Draw();
