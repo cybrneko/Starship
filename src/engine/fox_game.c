@@ -359,6 +359,8 @@ void Game_Update(void) {
     s32 i;
     u8 partialFill;
     u8 soundMode;
+    bool redirectHud;
+    bool hudPass;
 
     DualScreen_NewFrame();
 
@@ -574,6 +576,8 @@ void Game_Update(void) {
         }
 
         partialFill = false;
+        redirectHud = gGameState == GSTATE_PLAY && gDrawMode == DRAW_PLAY && gPlayState == PLAY_UPDATE &&
+                      gCamCount == 1 && !gVersusMode && !gShowLevelClearStatusScreen;
 
         if (gCamCount == 1) {
             Graphics_FillRectangle(&gMasterDisp, OTRGetRectDimensionFromLeftEdge(0), 0,
@@ -581,15 +585,25 @@ void Game_Update(void) {
                                    gPlayerGlareReds[0], gPlayerGlareGreens[0], gPlayerGlareBlues[0],
                                    gPlayerGlareAlphas[0]);
             if ((gDrawMode == DRAW_PLAY) || (gDrawMode == DRAW_ENDING)) {
+                hudPass = redirectHud && DualScreen_Begin(&gMasterDisp);
                 Radio_Draw();
                 if (gShowHud) {
                     HUD_Draw();
+                }
+                if (hudPass) {
+                    DualScreen_End(&gMasterDisp);
+                }
+                if (gShowHud) {
                     CALL_CANCELLABLE_EVENT(DrawEdgeArrowsHUDEvent){
                         HUD_EdgeArrows_Update();
                     }
                 }
+                hudPass = redirectHud && DualScreen_Begin(&gMasterDisp);
                 CALL_CANCELLABLE_EVENT(DrawBossHealthHUDEvent){
                     HUD_DrawBossHealth();
+                }
+                if (hudPass) {
+                    DualScreen_End(&gMasterDisp);
                 }
             }
         } else {
@@ -610,7 +624,11 @@ void Game_Update(void) {
 
         Background_dummy_80040CDC();
         HUD_DrawStatusScreens();
+        hudPass = redirectHud && gShowAllRangeCountdown && DualScreen_Begin(&gMasterDisp);
         AllRange_DrawCountdown();
+        if (hudPass) {
+            DualScreen_End(&gMasterDisp);
+        }
 
         if ((gGameState == GSTATE_PLAY) && gVersusMode) {
             Versus_Draw();
