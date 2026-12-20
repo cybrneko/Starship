@@ -1,0 +1,313 @@
+# Starship Dual-Screen Edition development notes
+
+Target hardware is Ariadne, an AYN Thor Max with Snapdragon 8 Gen 2,
+Adreno 740 and 16 GB RAM. All game builds and asset extraction described
+here ran natively on its AArch64 Linux CPU. Armada was
+`20261218.f5af3ab` (Fedora 44), kernel `7.2.6`.
+
+## Source baseline
+
+| Source | Revision |
+| --- | --- |
+| [HarbourMasters/Starship v2.0.0](https://github.com/HarbourMasters/Starship/tree/cb19785b51698185a688e17ba1a34c7889195bdb) | `cb19785b51698185a688e17ba1a34c7889195bdb` |
+| [Pinned libultraship](https://github.com/Kenix3/libultraship/tree/45c4f8d6c19c6176f5e0918917c655ea09ecc212) | `45c4f8d6c19c6176f5e0918917c655ea09ecc212` |
+| [Pinned Torch](https://github.com/HarbourMasters/Torch/tree/f75facb20883570ed091e8ae733ec0539f606e57) | `f75facb20883570ed091e8ae733ec0539f606e57` |
+| Local libultraship modification | `87f53cd0d7bcc6fe9a0c396fb0d8723c977b9dd9` (based on `0fac2ead1fe68b38818a07b037eef692ad0ff0e5` and `ba2a302b1c19dd0c41ce71142672d6b4565aca1c`) |
+| [Shipwright Android Dual Screen](https://github.com/chilhaps/Shipwright-Android-Dual-Screen/tree/33185ad59e011959aa6a6fbcf4a854f123b7e4a3) | `33185ad59e011959aa6a6fbcf4a854f123b7e4a3` |
+| [Shipwright Android Dual Screen Bleeding Edge](https://github.com/Dizax-git/Shipwright-Android-Dual-Screen-Bleeding-Edge/tree/d76f5aad2b746fe2c633bfbd8180290dafa6e612) | `d76f5aad2b746fe2c633bfbd8180290dafa6e612` |
+| [Armada](https://github.com/armada-os/armada/tree/f5af3abd9e3bbc595cce8db777bbd0d9958ab895) | `f5af3abd9e3bbc595cce8db777bbd0d9958ab895` |
+
+The original Starship checkout is in `Starship/` under the development
+workspace, on branch `thor-dual`. The parent Git history advances the
+libultraship gitlink to the local patched commit. Until the libultraship
+fork is published, a fresh clone can recover the renderer source from the
+original pinned revision and the included patch with:
+
+```sh
+git submodule update --init tools/Torch
+git clone https://github.com/Kenix3/libultraship.git libultraship
+git -C libultraship checkout 45c4f8d6c19c6176f5e0918917c655ea09ecc212
+git -C libultraship apply --unidiff-zero ../patches/libultraship-clear-framebuffer.patch
+```
+
+The local submodule includes a framebuffer selection flag which clears
+color through the active graphics API, RGBA8 readback in the OpenGL
+backend, and a fixed-resolution framebuffer with separate logical and
+pixel dimensions. The patch contains all three changes.
+
+Other fetched revisions observed in the successful native build:
+
+| Dependency | Revision |
+| --- | --- |
+| dr_libs | `da35f9d6c7374a95353fd1df1d394d44ab66cf01` |
+| ImGui | `4806a1924ff6181180bf5e4b8b79ab4394118875` (upstream CMake applies its patch) |
+| prism | `7ae724a6fb7df8cbf547445214a1a848aefef747` |
+| StormLib | `28c9b4be3f23c6b3a5ff55cacac7dbe5b9cdc4fc` |
+| thread-pool | `097aa718f25d44315cadb80b407144ad455ee4f9` |
+| yaml-cpp | `28f93bdec6387d42332220afa9558060c8016795` |
+| tinyxml2 | `321ea883b7190d4e85cae5512a12e5eaa8f8731f` |
+| stb_image | `0bc88af4de5fb022db643c2d8e549a0927749354` |
+| sse2neon | `2272251cc3ad9cba8b8c47c4065811cfb396b802`, verified SHA-256 `932e41317cc325846256695d2aa83812ff6b6d065c8994b73a461efaf1f10bc3` |
+
+## Native build and launch
+
+Ariadne's host had no development compiler or CMake. The existing rootless
+Fedora 44 Podman image supplied an isolated build environment. The game
+runs directly against Armada's native SDL2 compatibility, Mesa and system
+libraries outside the container. No system package installation is needed.
+The tested container compiler is GCC 16.2.1 and CMake 4.3.0. The initial
+unmodified upstream CMake configuration compiled its dependencies, then
+failed with `cc: error: unrecognized command-line option '-mfpu=neon'`.
+AArch64 includes Advanced SIMD by default. Removing the 32-bit ARM-only
+flag fixed the baseline. The first configure also spent time cloning
+miniaudio test dependencies of dr_libs. Those test submodules are now
+skipped.
+
+Inside a native Fedora 44 development container (or equivalent mutable
+AArch64 Linux environment), install the following build dependencies:
+
+```sh
+dnf install -y gcc gcc-c++ git cmake ninja-build make \
+  SDL2-devel libpng-devel libzip-devel libzip-tools \
+  nlohmann-json-devel tinyxml2-devel spdlog-devel boost-devel \
+  libogg-devel libvorbis-devel libglvnd-devel glew-devel \
+  wayland-devel wayland-protocols-devel pkgconf-pkg-config \
+  zlib-devel bzip2-devel openssl-devel curl unzip which findutils python3 ccache
+```
+
+The dedicated development container on Ariadne uses a bind mount of
+`~/dev/starship-dual` at `/work` and is named `starship-dual-build`.
+From a native shell with those dependencies, build the project and its
+small local asset tool with:
+
+```sh
+cd Starship
+cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+  -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+cmake --build build-native --target Starship starship-assets -j 5
+```
+
+For a new build, run the asset utility from the source directory, using a
+supported ROM supplied by the player. It uses the pinned Torch library
+and refuses to overwrite existing archive files. The tested US 1.1 ROM
+was extracted privately on Ariadne. Both ZIP-format archives passed
+`unzip -t`. Do not commit a ROM or either extracted archive.
+
+```sh
+./build-native/starship-assets '/absolute/path/to/your/Star Fox 64.z64'
+cp sf64.o2r starship.o2r build-native/
+```
+
+Place a controller database in the build directory if available. The
+existing PortMaster installation on Ariadne supplied a working
+`gamecontrollerdb.txt` (740 mappings). The [PortMaster listing](https://portmaster.games/port/?name=starship)
+was investigated. Its pre-existing binary was verified as AArch64 but
+was not a working installation and did not contain the player archive.
+The local native build does not require that binary.
+
+```sh
+cd build-native
+./Starship
+```
+
+In Steam, add the native `Starship` binary from `build-native` as a
+non-Steam game with Start In set to the same directory. Disable forced
+compatibility tools. On Ariadne the created shortcut points to
+`/home/armada/dev/starship-dual/Starship/build-native/Starship`.
+The optional `launch-thor.sh` script is copied beside the built executable.
+Use `STARSHIP_DUAL=0 %command%` in Steam's launch options for single-screen
+operation, or `STARSHIP_DUAL=1 %command%` to request the companion and
+log an unavailable-display diagnostic. Without an override, the game
+looks for Armada's stable secondary socket. `STARSHIP_DUAL_FULLSCREEN=0`
+keeps the existing window mode. The CMake option
+`-DSTARSHIP_BOTTOM_WAYLAND=OFF` builds without the Wayland integration.
+
+## Rendering and presentation
+
+The pinned Shipwright Android sources were inspected directly. Both use
+an offscreen framebuffer and emit `gsSPSetFB` and `gsSPResetFB` around
+original display-list generation. Their Android presentation uses a
+second EGL window surface and context sharing the primary context's HUD
+texture. In the Bleeding Edge fork the implementation resides under
+`soh/soh/Enhancements/DualScreenHUD/`; it also scopes the game-side
+aspect ratio. These Android presentation bindings do not apply directly
+to the Linux compositor.
+
+Starship's existing Fast3D interpreter accepts the custom framebuffer
+opcodes `G_SETFB` (0x21) and `G_RESETFB` (0x22). The interpreter flushes
+pending triangles when switching targets. The focused renderer patch
+uses one previously unused bit in `G_SETFB` to clear the target's color
+attachment on the first HUD pass, independent of N64 pipeline state.
+This fixed the original shield proof where old bar pixels remained
+visible after damage. The reset opcode restores the actual scene target,
+including the primary renderer's offscreen/MSAA target. The HUD always
+uses its own single-sample color/depth target.
+
+`src/engine/fox_game.c` scopes the original `Radio_Draw`, `HUD_Draw`,
+`HUD_DrawBossHealth`, and `AllRange_DrawCountdown` calls for one-camera
+single-player gameplay. `HUD_EdgeArrows_Update`, reticles, lock-on marks,
+help alerts and glare/fades stay associated with the gameplay scene.
+The original full-screen mission-result, briefing, map, title, training
+menu and ending screens use the upper target. Versus stays on the upper
+screen. The pause menu stays on the upper screen while the lower display
+holds the last complete gameplay HUD. This preserves the original radio
+state and draw frequency, including portrait damage effects, and avoids
+moving HUD elements back up when paused.
+
+The initial framebuffer was 320x240. The panel now uses 310x270 logical
+coordinates, rendered at 620x540 pixels and scaled exactly 2x to the
+Thor's 1240x1080 screen. Original 1.5x HUD assets use three render
+pixels per texel. Original 2D coordinates use logical space while the
+renderer scopes perspective HUD models to an aligned 320x240 viewport.
+The orthographic HUD projection covers the full height. The gameplay
+aspect ratio is restored after each display-list scope. Original textures,
+fonts, models, bars, digits and animation functions render the instrument
+panel. Radio portraits, dialogue, teammate shield gauges, wrench and
+static effects share the same bottom group. The radar uses its original
+frame and marks with a shared larger layout transform. The instrument
+section uses Starship's original message-window texture and font.
+The player shield and radio teammate health bar account for the
+transparent margins of the original shield cap. Shield, boost, hits
+and rings share a visible left alignment, and the radio typewriter
+maintains fractional glyph positions through display-list generation.
+
+`GameEngine::RunCommands` replays original display lists for interpolated
+frames. `DualScreen_Present` runs after a successful interpreted frame,
+limited to at most roughly 30 readbacks per second. It reads only the
+HUD target, as RGBA8. BottomDisplay owns a private nonblocking Wayland
+connection and a three-slot shared memory buffer pool. It scales pixels
+to the actual compositor surface, preserves aspect ratio, requests a
+frame callback, drops obsolete frames when buffers are busy and creates
+a fresh `wl_buffer` identity after each release. This avoids Gamescope's
+shared-memory texture caching issue documented in SchismTracker-Divisi.
+The presenter never runs gameplay code or processes game input. If the
+secondary surface closes, the output is removed, callbacks or releases
+stall, or acquisition fails, the HUD returns to the main display on the
+next original frame. Closing the private surface restores the previous
+bottom client. No new service or competing DRM lease is created.
+
+Ariadne's live device profile confirmed DSI-2 as the right-rotated top
+1080x1920 panel and DSI-1 as the right-rotated bottom 1080x1240 panel.
+The primary and secondary Gamescope sessions advertise landscape modes
+and stable symlinks `gamescope-primary` and `gamescope-secondary` in
+`$XDG_RUNTIME_DIR`. The installed `armada-run-bottom --defaults -- ...`
+sets `WAYLAND_DISPLAY=gamescope-secondary` and the secondary Xwayland
+DISPLAY, confirmed as `:2` during testing. Installed
+`armada-bottom-gamescope.service` ran the existing lease client with
+`--drm-lease-client /tmp/gamescope-lease.sock --drm-lease-yield`, applying
+panel rotation. Starship connects directly to that already-running
+Wayland session using the same approach as the prior Divisi project.
+
+## Campaign checkpoint behavior
+
+`campaign-checkpoint.json` is a separate version-1 JSON file in the
+existing Starship user directory (`SHIP_HOME` when set, otherwise the
+upstream app-directory behavior). The original EEPROM data remains
+independent. Loading validates ranges, array lengths, campaign levels
+and the route using the original map path table. Malformed data is
+ignored and logged. Saving writes to a temporary file, flushes and
+renames it atomically. The user owns one campaign slot.
+
+A new campaign creates a Corneria checkpoint. After completing a stage,
+the player commits to the next route and the map's zoom/briefing entry
+saves the mission-start state, before `Play_Setup` normalizes saved team
+shields. Direct Bolse/Area 6 to Venom transitions save before the original
+`Game_SetGameState` mission setup. Smaller Venom phase transitions retain
+the final mission's start checkpoint. Quitting before the next route
+is confirmed returns to the last selected mission start. Quitting in
+flight restores the starting state of that mission, including lives,
+laser upgrades, bombs and rings as they existed at entry; ordinary
+mid-stage checkpoints and lost-life progress remain the live game's
+responsibility. Game over or campaign completion clears the active slot.
+
+The file contains the mission index and level, the route, mission hit
+counts and medals, team status and saved shield values, retry shield
+values, cumulative hits, lives, laser/bomb/ring state, difficulty,
+Great Fox and Star Wolf status, level-clear and map-path status. No
+actors, pointers, transient render state, or raw memory layout is saved.
+Continue Campaign is selectable from the original Main Game card when a
+valid checkpoint exists. It restores the campaign through Map_Setup_Menu,
+Map_SetState_ZoomPlanet and the ordinary mission briefing/Play_Setup
+sequence, or the original direct Venom transition. A Z shortcut is
+also available.
+
+## Verified tests (2026-12-20)
+
+- Native AArch64 baseline built and loaded the player's US 1.1 archive
+  on Ariadne. Dynamic libraries resolved against the host, and Starship
+  started in the existing compositor. User confirmed playing Corneria.
+- An independent ARM64 Wayland test acquired a 1240x1080 fullscreen
+  surface and submitted changing test pixels; 54 frames in five seconds
+  while the native build was running. The surface released on exit.
+- Actual Corneria upper/lower captures and the user's physical inspection
+  verified that the original player shield moved to the lower display.
+  The initial prototype had a stale gauge, fixed by clearing the actual
+  color attachment. Subsequent real damage changed the readback from
+  624 to 592 to 560 non-black pixels, and the user verified reactions.
+  Typical readback in the 320x240 proof was approximately 0.8 ms.
+- Full 4:3 relocated HUD capture showed the gauges, score, rings, lives,
+  bombs and boost on the lower display with the 3D world, reticle and
+  world-space indicators on the upper display. The user reported smooth
+  gameplay.
+- User completed Corneria, selected Sector Y, and exited. The persisted
+  mission-2 file recorded 123 cumulative hits, 3 lives, hyper lasers,
+  5 saved rings, prior Corneria hits and the selected Sector Y route.
+  The user confirmed continuing Corneria first restarted the mission
+  through its original intro, then resumed Sector Y through the new
+  menu on a later launch. The full-screen capture confirmed Sector Y.
+- A native test executable linked the actual game checkpoint source and
+  original route validator. Using a separate copy of the Sector Y file,
+  the round trip, unsupported version, negative lives, invalid route,
+  wrong array length, out-of-range rings, truncated JSON, atomic rewrite
+  and removal checks passed. The active player checkpoint was untouched.
+- A fullscreen 1920x1080 Sector Y pause capture showed the game and
+  original pause menu on the upper screen and the enlarged HUD frozen
+  on the 1240x1080 lower display. The user liked the radio size and
+  location and requested clearer grouping of the instruments. The
+  second layout iteration groups gauges and counters in a blue strip
+  and the hits/rings in a matching left section using original assets.
+  The subsequent integer-scale revision built and launched successfully
+  on Ariadne. Actual Sector Y captures show the 1920x1080 uncluttered
+  top display and 1240x1080 lower panel. The player collected the third
+  gold ring, and the extended shield grew rightward while keeping the
+  same visible left edge. The hits and ring indicators remained aligned,
+  the labels lined up with the counters, and the user confirmed that
+  the scaling and alignment looked good on the physical screen.
+  Live Falco and Slippy radio captures confirmed consistent character
+  spacing and matched teammate bar/portrait edges, including a partially
+  depleted teammate shield. The player shield, boost, score and rings
+  continued updating through the mission.
+  In the Sector Y boss fight, the enlarged original radar displayed
+  moving team and enemy marks, the vertical boss health bar appeared in
+  the reserved center column, and neither overlapped the radio or
+  counter groups. A pause capture preserved the complete lower panel
+  and displayed the original pause menu on the upper screen. The
+  additional-life animation after collecting three more rings was
+  visible, and the life counter changed from three to four.
+- Steam exits previously showed `double free or corruption (!prev)`.
+  Signal handling now defers SIGTERM, SIGINT and SIGQUIT to the main
+  loop, joins the audio thread and uses matching `delete[]` for the
+  upstream allocation pool. An isolated native title-screen SIGTERM
+  test exited with status 0 and restored the secondary session. During
+  a subsequent physical exit Ariadne itself crashed; the user reported
+  similar occasional unrelated device crashes. The cause is unverified.
+  After reboot, the next physical Steam exit and relaunch succeeded,
+  and the user confirmed that exit was clean.
+
+## Remaining hardware verification
+
+The user has tested Corneria, Sector Y, radio, score, shield changes,
+additional rings, mission completion, route selection and pause/resume.
+Sector Y's all-range radar and boss gauge were verified with live
+captures. The following broader cases require further hands-on testing:
+radar and boss bars in additional stages, Aquas and Landmaster indicators,
+mission retry/game over and the ending, MSAA and resolution multipliers,
+long-running gameplay performance at various interpolation rates, display
+lease loss, and repeated Steam shutdowns after a full mission. The
+renderer clear and readback paths use a fixed independent single-sample
+HUD framebuffer, and the primary reset opcode is aware of MSAA. Actual
+coverage of each graphics option is still pending. The native Steam
+shortcut has been tested; no compatibility layer or system modifications
+were used. Keep the isolated development and asset files separate from
+other installed ports.
