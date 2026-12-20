@@ -44,6 +44,17 @@
 
 #include <Fast3D/interpreter.h>
 #include <filesystem>
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+static const bool perfTraceEnabled = [] {
+    const char* setting = std::getenv("STARSHIP_PERF_TRACE");
+    return setting && std::strcmp(setting, "1") == 0;
+}();
+static std::atomic<int> perfAudioQueuedSamples{-1};
 
 #ifdef __SWITCH__
 #include <port/switch/SwitchImpl.h>
@@ -387,6 +398,7 @@ void GameEngine::HandleAudioThread() {
 
         std::unique_lock<std::mutex> Lock(audio.mutex);
         int samples_left = AudioPlayerBuffered();
+        if (perfTraceEnabled) perfAudioQueuedSamples.store(samples_left, std::memory_order_relaxed);
         u32 num_audio_samples = samples_left < AudioPlayerGetDesiredBuffered() ? (((samples_high))) : (((samples_low)));
 
         frames++;
@@ -467,9 +479,34 @@ void GameEngine::RunCommands(Gfx* Commands, const std::vector<std::unordered_map
 
     interpreter->mInterpolationIndex = 0;
 
+    using PerfClock = std::chrono::steady_clock;
+    static FILE* trace = perfTraceEnabled ? std::fopen("starship-frame-trace.csv", "w") : nullptr;
+    static auto traceStart = PerfClock::now();
+    static auto previousSwap = traceStart;
+    static auto previousPresent = traceStart;
+    static unsigned frame = 0;
+    static const auto ms = [](auto start, auto end) {
+        return std::chrono::duration<double, std::milli>(end - start).count();
+    };
+    if (trace && frame == 0) {
+        std::fputs("frame,time_ms,interval_ms,draw_ms,gap_ms,hud_ms,readback_ms,submit_ms,audio_samples,vis,interpolation\n", trace);
+    }
     for (const auto& m : mtx_replacements) {
+        const auto drawStart = trace ? PerfClock::now() : PerfClock::time_point{};
         if (wnd->DrawAndRunGraphicsCommands(Commands, m)) {
+            const auto swap = trace ? PerfClock::now() : PerfClock::time_point{};
             DualScreen_Present();
+            if (trace) {
+                const auto present = PerfClock::now();
+                std::fprintf(trace, "%u,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d,%d\n",
+                             frame, ms(traceStart, swap), ms(previousSwap, swap), ms(drawStart, swap),
+                             ms(previousPresent, drawStart), ms(swap, present), perfHudReadMs, perfHudSubmitMs,
+                             perfAudioQueuedSamples.load(std::memory_order_relaxed), gVIsPerFrame,
+                             interpreter->mInterpolationIndex);
+                if (++frame % 120 == 0) std::fflush(trace);
+                previousSwap = swap;
+                previousPresent = present;
+            }
         }
         interpreter->mInterpolationIndex++;
     }

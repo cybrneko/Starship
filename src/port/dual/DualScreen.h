@@ -62,4 +62,6 @@ void DualScreen_DrawMapDeviceStatus(void);
 // Called only on the thread owning the graphics context, after a rendered frame.
 void DualScreen_Present();
 void DualScreen_Shutdown();
+extern double perfHudReadMs;
+extern double perfHudSubmitMs;
 #endif

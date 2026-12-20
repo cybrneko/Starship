@@ -38,6 +38,15 @@ DualScreenIdleMode idlePresented = DUAL_IDLE_NONE;
 bool hudPaused = false;
 float savedAspect = HudAspect;
 std::array<uint8_t, HudPixelWidth * HudPixelHeight * 4> pixels;
+std::array<uint8_t, HudPixelWidth * HudPixelHeight * 4> readbackPixels;
+struct PendingHudCapture {
+    bool active = false;
+    bool paused = false;
+    bool statusOnly = false;
+    DualScreenIdleMode idle = DUAL_IDLE_NONE;
+    uint64_t statusRevision = 0;
+};
+PendingHudCapture pendingCapture;
 std::chrono::steady_clock::time_point nextPresentation;
 std::chrono::steady_clock::time_point nextDevicePoll;
 DualScreenDeviceStatus deviceStatus = { "--:--", -1, DUAL_BATTERY_NORMAL };
@@ -182,7 +191,12 @@ extern "C" void DualScreen_End(Gfx** displayList) {
     drawingHud = false;
 }
 
+double perfHudReadMs = 0.0;
+double perfHudSubmitMs = 0.0;
+
 void DualScreen_Present() {
+    perfHudReadMs = 0.0;
+    perfHudSubmitMs = 0.0;
 #ifdef STARSHIP_BOTTOM_WAYLAND
     auto* interpreter = GameEngine_GetInterpreter();
     auto* api = interpreter->GetCurrentRenderingAPI();
@@ -199,7 +213,13 @@ void DualScreen_Present() {
     }
     if (!bottom) return;
     bottom->Poll();
-    if (!bottom->Ready()) return;
+    if (!bottom->Ready()) {
+        if (pendingCapture.active) {
+            api->CancelFramebufferReadbackRGBA8();
+            pendingCapture.active = false;
+        }
+        return;
+    }
     if (framebuffer < 0) {
         framebuffer = interpreter->CreateFixedFrameBuffer(HudWidth, HudHeight, HudPixelWidth, HudPixelHeight);
         fprintf(stderr, "Starship: HUD framebuffer created (%d, %dx%d)\n", framebuffer, HudPixelWidth, HudPixelHeight);
@@ -210,63 +230,86 @@ void DualScreen_Present() {
         }
         return;
     }
-    if (!bottom->CanPresent()) return;
-    if (idleUsed != DUAL_IDLE_NONE && idleUsed != DUAL_IDLE_TITLE && idleUsed == idlePresented) return;
-    // Preserve the last gameplay instruments while paused, refreshing
-    // only the independently rendered device status when its values change.
-    const bool refreshPausedStatus = hudUsed && hudPaused && lastFrameHadHud;
-    if (refreshPausedStatus && presentedDeviceStatusRevision == deviceStatusRevision) return;
     auto now = std::chrono::steady_clock::now();
-    if (hudUsed && now >= nextPresentation) {
-        // The interpreter has finished and flushed the original HUD display list.
-        // Offscreen OpenGL targets are inverted by Fast3D, so the first readback row is the top.
-        auto readStart = std::chrono::steady_clock::now();
-        uint8_t* readback = pixels.data();
-        if (refreshPausedStatus) {
-            static std::array<uint8_t, HudPixelWidth * HudPixelHeight * 4> pausedPixels;
-            readback = pausedPixels.data();
+    if (pendingCapture.active) {
+        // Never wait for the GPU. The last completed panel remains visible
+        // until the next capture is ready.
+        const auto result = api->PollFramebufferReadbackRGBA8(readbackPixels.data(), readbackPixels.size());
+        perfHudReadMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - now).count();
+        if (result == Fast::FramebufferReadbackResult::Pending && now < nextPresentation + std::chrono::seconds(3)) {
+            return;
         }
-        if (!api->ReadFramebufferRGBA8(framebuffer, HudPixelWidth, HudPixelHeight, readback)) {
+        pendingCapture.active = false;
+        if (result != Fast::FramebufferReadbackResult::Ready) {
             fprintf(stderr, "Starship: HUD readback failed, using the primary HUD\n");
+            api->CancelFramebufferReadbackRGBA8();
             bottom.reset();
             return;
         }
-        if (refreshPausedStatus) {
-            constexpr int left = DUAL_STATUS_LEFT * 2;
-            constexpr int top = DUAL_STATUS_TOP * 2;
-            for (int y = top; y < HudPixelHeight; y++) {
-                const size_t offset = (size_t(y) * HudPixelWidth + left) * 4;
-                std::memcpy(pixels.data() + offset, readback + offset, (HudPixelWidth - left) * 4);
-            }
-        }
-        static bool reported = false;
-        static const bool diagnostics = std::getenv("STARSHIP_DUAL_DIAGNOSTICS") != nullptr;
-        static unsigned samples = 0, changed = 0;
-        static uint64_t previousHash = 0;
-        static double readTimeMs = 0;
-        if (!reported || diagnostics) {
-            readTimeMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - readStart).count();
-            uint64_t hash = 14695981039346656037ull;
-            for (uint8_t component : pixels) hash = (hash ^ component) * 1099511628211ull;
-            changed += hash != previousHash;
-            previousHash = hash;
-            samples++;
-            if (!reported || samples >= 60) {
-                size_t colored = 0;
-                for (size_t i = 0; i < pixels.size(); i += 4) {
-                    if (pixels[i] || pixels[i + 1] || pixels[i + 2]) colored++;
+
+        // A capture from a previous display mode or before a pause is stale.
+        // Drop it when the presenter or the display-list state has changed.
+        const bool matchingPause = pendingCapture.paused == hudPaused || (!lastFrameHadHud && hudPaused);
+        if (hudUsed && idleUsed == pendingCapture.idle && matchingPause && bottom->CanPresent()) {
+            if (pendingCapture.statusOnly) {
+                constexpr int left = DUAL_STATUS_LEFT * 2;
+                constexpr int top = DUAL_STATUS_TOP * 2;
+                for (int y = top; y < HudPixelHeight; y++) {
+                    const size_t offset = (size_t(y) * HudPixelWidth + left) * 4;
+                    std::memcpy(pixels.data() + offset, readbackPixels.data() + offset, (HudPixelWidth - left) * 4);
                 }
-                fprintf(stderr, "Starship: HUD readbacks=%u changed=%u non-black=%zu mean=%.2fms\n",
-                        samples, changed, colored, readTimeMs / samples);
-                reported = true;
-                samples = changed = 0;
-                readTimeMs = 0;
+            } else {
+                std::memcpy(pixels.data(), readbackPixels.data(), pixels.size());
             }
+            static bool reported = false;
+            static const bool diagnostics = std::getenv("STARSHIP_DUAL_DIAGNOSTICS") != nullptr;
+            static unsigned samples = 0, changed = 0;
+            static uint64_t previousHash = 0;
+            static double readTimeMs = 0;
+            if (!reported || diagnostics) {
+                readTimeMs += perfHudReadMs;
+                uint64_t hash = 14695981039346656037ull;
+                for (uint8_t component : pixels) hash = (hash ^ component) * 1099511628211ull;
+                changed += hash != previousHash;
+                previousHash = hash;
+                samples++;
+                if (!reported || samples >= 60) {
+                    size_t colored = 0;
+                    for (size_t i = 0; i < pixels.size(); i += 4) {
+                        if (pixels[i] || pixels[i + 1] || pixels[i + 2]) colored++;
+                    }
+                    fprintf(stderr, "Starship: HUD readbacks=%u changed=%u non-black=%zu mean poll=%.2fms\n",
+                            samples, changed, colored, readTimeMs / samples);
+                    reported = true;
+                    samples = changed = 0;
+                    readTimeMs = 0;
+                }
+            }
+            const auto submitStart = std::chrono::steady_clock::now();
+            bottom->Present(pixels.data(), HudPixelWidth, HudPixelHeight);
+            perfHudSubmitMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - submitStart).count();
+            lastFrameHadHud = pendingCapture.idle == DUAL_IDLE_NONE;
+            idlePresented = pendingCapture.idle;
+            presentedDeviceStatusRevision = pendingCapture.statusRevision;
+            bottom->Poll();
         }
-        bottom->Present(pixels.data(), HudPixelWidth, HudPixelHeight);
-        lastFrameHadHud = idleUsed == DUAL_IDLE_NONE;
-        idlePresented = idleUsed;
-        presentedDeviceStatusRevision = deviceStatusRevision;
+    }
+    if (!bottom->CanPresent()) return;
+    if (idleUsed != DUAL_IDLE_NONE && idleUsed != DUAL_IDLE_TITLE && idleUsed == idlePresented) return;
+    // Preserve the active instruments during pause and refresh only device status.
+    const bool refreshPausedStatus = hudUsed && hudPaused && lastFrameHadHud;
+    if (refreshPausedStatus && presentedDeviceStatusRevision == deviceStatusRevision) return;
+    if (hudUsed && now >= nextPresentation) {
+        // Offscreen OpenGL targets are inverted by Fast3D, so the first readback row is the top.
+        const auto readStart = std::chrono::steady_clock::now();
+        if (!api->BeginFramebufferReadbackRGBA8(framebuffer, HudPixelWidth, HudPixelHeight)) {
+            fprintf(stderr, "Starship: HUD readback could not start, using the primary HUD\n");
+            api->CancelFramebufferReadbackRGBA8();
+            bottom.reset();
+            return;
+        }
+        perfHudReadMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - readStart).count();
+        pendingCapture = { true, hudPaused, refreshPausedStatus, idleUsed, deviceStatusRevision };
         nextPresentation = now + std::chrono::milliseconds(33);
     } else if (!hudUsed && lastFrameHadHud) {
         bottom->Present(nullptr, 0, 0);
@@ -277,5 +320,8 @@ void DualScreen_Present() {
 }
 
 void DualScreen_Shutdown() {
+    if (framebuffer >= 0) {
+        GameEngine_GetInterpreter()->GetCurrentRenderingAPI()->CancelFramebufferReadbackRGBA8();
+    }
     bottom.reset();
 }

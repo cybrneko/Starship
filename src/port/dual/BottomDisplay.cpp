@@ -174,7 +174,19 @@ struct BottomDisplay::Connection {
     void Present(const uint8_t* pixels, int srcWidth, int srcHeight) {
         auto* buffer = Available();
         if (!buffer) return;
-        if (pixels) {
+        if (pixels && width == srcWidth * 2 && height == srcHeight * 2) {
+            // Convert each source texel once for the Thor's exact 2x scaling.
+            for (int y = 0; y < srcHeight; y++) {
+                const auto* src = pixels + y * srcWidth * 4;
+                auto* row = buffer->pixels + y * 2 * width;
+                for (int x = 0; x < srcWidth; x++) {
+                    const uint8_t* p = src + x * 4;
+                    const uint32_t color = 0xff000000u | (uint32_t(p[0]) << 16) | (uint32_t(p[1]) << 8) | p[2];
+                    row[x * 2] = row[x * 2 + 1] = color;
+                }
+                std::memcpy(row + width, row, width * sizeof(*row));
+            }
+        } else if (pixels) {
             const int w = std::min(width, height * srcWidth / srcHeight);
             const int h = std::min(height, width * srcHeight / srcWidth);
             const int left = (width - w) / 2, top = (height - h) / 2;

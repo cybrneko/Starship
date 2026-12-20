@@ -12,7 +12,7 @@ here ran natively on its AArch64 Linux CPU. Armada was
 | [HarbourMasters/Starship v2.0.0](https://github.com/HarbourMasters/Starship/tree/cb19785b51698185a688e17ba1a34c7889195bdb) | `cb19785b51698185a688e17ba1a34c7889195bdb` |
 | [Pinned libultraship](https://github.com/Kenix3/libultraship/tree/45c4f8d6c19c6176f5e0918917c655ea09ecc212) | `45c4f8d6c19c6176f5e0918917c655ea09ecc212` |
 | [Pinned Torch](https://github.com/HarbourMasters/Torch/tree/f75facb20883570ed091e8ae733ec0539f606e57) | `f75facb20883570ed091e8ae733ec0539f606e57` |
-| Local libultraship modification | `87f53cd0d7bcc6fe9a0c396fb0d8723c977b9dd9` (based on `0fac2ead1fe68b38818a07b037eef692ad0ff0e5` and `ba2a302b1c19dd0c41ce71142672d6b4565aca1c`) |
+| Local libultraship revision | `558982e0df259839f380c42cf53b0bba624cd707` (asynchronous readback in `a4b6c4bb1f626bdf7f834491041e495954e3b196`, based on `87f53cd0d7bcc6fe9a0c396fb0d8723c977b9dd9`) |
 | [Shipwright Android Dual Screen](https://github.com/chilhaps/Shipwright-Android-Dual-Screen/tree/33185ad59e011959aa6a6fbcf4a854f123b7e4a3) | `33185ad59e011959aa6a6fbcf4a854f123b7e4a3` |
 | [Shipwright Android Dual Screen Bleeding Edge](https://github.com/Dizax-git/Shipwright-Android-Dual-Screen-Bleeding-Edge/tree/d76f5aad2b746fe2c633bfbd8180290dafa6e612) | `d76f5aad2b746fe2c633bfbd8180290dafa6e612` |
 | [Armada](https://github.com/armada-os/armada/tree/f5af3abd9e3bbc595cce8db777bbd0d9958ab895) | `f5af3abd9e3bbc595cce8db777bbd0d9958ab895` |
@@ -31,9 +31,10 @@ git -C libultraship apply --unidiff-zero ../patches/libultraship-clear-framebuff
 ```
 
 The local submodule includes a framebuffer selection flag which clears
-color through the active graphics API, RGBA8 readback in the OpenGL
-backend, and a fixed-resolution framebuffer with separate logical and
-pixel dimensions. The patch contains all three changes.
+color through the active graphics API, asynchronous RGBA8 readback in
+the OpenGL backend, and a fixed-resolution framebuffer with separate
+logical and pixel dimensions. The SDL pacing adjustment preserves frame
+deadlines across brief overruns. The patch contains all these changes.
 
 Other fetched revisions observed in the successful native build:
 
@@ -123,6 +124,23 @@ looks for Armada's stable secondary socket. `STARSHIP_DUAL_FULLSCREEN=0`
 keeps the existing window mode. The CMake option
 `-DSTARSHIP_BOTTOM_WAYLAND=OFF` builds without the Wayland integration.
 
+On Ariadne, the top Gamescope session reports a 120 Hz display mode,
+but the game-side SDL swap interval can limit Starship to 60 rendered
+frames per second when Enable Vsync is checked. With interpolation set
+to 120 FPS this makes the original simulation run at approximately
+half speed. Disable Enable Vsync in the game's F1 graphics menu for
+120 FPS interpolation on this device. The built-in frame limiter
+continues pacing the game. Keep Gamescope's external frame limiter
+disabled or high enough for the selected interpolation setting.
+
+To investigate frame pacing, use `STARSHIP_PERF_TRACE=1 %command%` in
+Steam's launch options (or set the environment variable before launching
+from a shell). The game writes `starship-frame-trace.csv` in its working
+directory, reporting rendered-frame intervals, draw and simulation gaps,
+secondary-display timing and the last observed audio queue depth. A new
+diagnostic launch replaces the previous trace. Regular launches do not
+write this file.
+
 ## Rendering and presentation
 
 The pinned Shipwright Android sources were inspected directly. Both use
@@ -181,14 +199,11 @@ battery data, sampled every two seconds. The readout remains separate
 from the gameplay boost-meter state. When paused, only the rendered
 status area is refreshed on a changed value, retaining the last
 complete gameplay HUD elsewhere.
-The background uses the original 16x32 RGBA16 Arwing switch-bank
-material, `ast_arwing/D_arwing_30147E8`. The player's extracted
-`aAwCockpitViewDL` was inspected to confirm that it directly references
-this texture. The first redirected HUD pass draws one enlarged pair of
-mirrored halves across the panel with a dark tint so the gauges and
-messages remain legible. The asset is
-defined for both supported US ROM revisions. No new texture files are
-included in the fork.
+The background uses the original 32x32 RGBA16 Arwing console material,
+`ast_arwing/D_arwing_30129F0`. The first redirected HUD pass draws a
+single enlarged clamped texture with a dark tint so the gauges and
+messages remain legible. The asset is defined for both supported US ROM
+revisions. No new texture files are included in the fork.
 The player shield and radio teammate health bar account for the
 transparent margins of the original shield cap. Each of the three
 instrument columns shares a visible left alignment, and the radio typewriter
@@ -245,12 +260,18 @@ background across that transition.
 `GameEngine::RunCommands` replays original display lists for interpolated
 frames. `DualScreen_Present` runs after a successful interpreted frame,
 limited to at most roughly 30 readbacks per second. It reads only the
-HUD target, as RGBA8. BottomDisplay owns a private nonblocking Wayland
+HUD target, as RGBA8, into an OpenGL pixel pack buffer. A GPU fence is
+polled without waiting on subsequent frames, and the CPU copies a
+completed capture for presentation. One capture may be outstanding at
+a time. Captures from earlier pause or idle modes are discarded, and a
+stalled fence triggers the existing single-screen fallback.
+BottomDisplay owns a private nonblocking Wayland
 connection and a three-slot shared memory buffer pool. It scales pixels
 to the actual compositor surface, preserves aspect ratio, requests a
 frame callback, drops obsolete frames when buffers are busy and creates
 a fresh `wl_buffer` identity after each release. This avoids Gamescope's
 shared-memory texture caching issue documented in SchismTracker-Divisi.
+The exact 2x Thor scale converts each source pixel only once.
 The presenter never runs gameplay code or processes game input. If the
 secondary surface closes, the output is removed, callbacks or releases
 stall, or acquisition fails, the HUD returns to the main display on the
@@ -523,6 +544,37 @@ the original direct Venom transition. A Z shortcut is also available.
   existing libultraship menu and updated its saved visibility setting.
   The user remapped F1 to another Steam Input button and confirmed that
   it worked. The precise cause of the former binding issue is unknown.
+- Native performance traces during play showed intermittent synchronous
+  readback and scaling spikes of roughly 16 ms combined on the main
+  rendering thread. CPU and GPU clocks were at their maximum configured
+  values, CPU temperatures were approximately 55–59 C, and both the game
+  and secondary compositor used relatively little GPU execution time.
+  PipeWire reported no errors during the sampled interval, but the
+  game's queued samples reached zero when its frame pacing slipped.
+  With asynchronous readback and the exact 2x conversion, sampled
+  active-HUD intervals at 60 FPS improved from an average 58.3 to
+  59.1 FPS, while fewer than three frame intervals per minute exceeded
+  25 ms, down from approximately 43. These were separate gameplay runs,
+  so the scene and input sequences differed. Captures confirmed the
+  original HUD remained visible and the user reported much smoother
+  gameplay with clean audio. Secondary presentation averaged about
+  23 FPS in those measured intervals.
+- At 120 FPS interpolation with game-side Vsync enabled, the native
+  trace showed four rendered frames per 30 Hz game update, each about
+  16.7 ms, confirming the observed half-speed simulation. With Vsync
+  disabled, subsequent 10-second samples measured 119.7 and 118.3 FPS,
+  respectively, with no empty audio-queue samples. The user confirmed
+  full-speed gameplay.
+  The campaign map initially averaged only 103–109 FPS at the same
+  target because its simulation and matrix interpolation work was
+  concentrated at the start of each original frame. The resulting
+  overrun reset the SDL frame deadline, even when later interpolated
+  frames had time to recover. Preserving the deadline through overruns
+  of at most two frame intervals, and rebasing after longer stalls,
+  allowed the map to average 119.6–120.0 FPS over the next two full
+  ten-second samples. The audio queue stayed above 1,200 samples, the
+  lower map updated about 28–29 times per second, and the user confirmed
+  clear audio.
 
 ## Remaining hardware verification
 

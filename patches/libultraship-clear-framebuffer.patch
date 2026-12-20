@@ -1,42 +1,112 @@
 diff --git a/src/graphic/Fast3D/backends/gfx_opengl.cpp b/src/graphic/Fast3D/backends/gfx_opengl.cpp
-index 32c1bcb8..3dca684f 100644
+index 32c1bcb8..e8d62b60 100644
 --- a/src/graphic/Fast3D/backends/gfx_opengl.cpp
 +++ b/src/graphic/Fast3D/backends/gfx_opengl.cpp
-@@ -907,0 +908,17 @@ void GfxRenderingAPIOGL::ReadFramebufferToCPU(int fb_id, uint32_t width, uint32_
-+bool GfxRenderingAPIOGL::ReadFramebufferRGBA8(int fb_id, uint32_t width, uint32_t height, uint8_t* rgba8_buf) {
-+    if (fb_id <= 0 || fb_id >= (int)mFrameBuffers.size()) {
+@@ -6,0 +7 @@
++#include <cstring>
+@@ -907,0 +909,57 @@ void GfxRenderingAPIOGL::ReadFramebufferToCPU(int fb_id, uint32_t width, uint32_
++bool GfxRenderingAPIOGL::BeginFramebufferReadbackRGBA8(int fb_id, uint32_t width, uint32_t height) {
++    if (mReadbackFence || fb_id <= 0 || fb_id >= (int)mFrameBuffers.size()) {
 +        return false;
 +    }
 +    const auto& fb = mFrameBuffers[fb_id];
 +    if (fb.width != width || fb.height != height || fb.msaa_level > 1) {
 +        return false;
 +    }
-+    GLint previous;
-+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previous);
++    GLint previousFramebuffer, previousBuffer;
++    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previousFramebuffer);
++    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &previousBuffer);
++    if (!mReadbackBuffer) glGenBuffers(1, &mReadbackBuffer);
++    glBindBuffer(GL_PIXEL_PACK_BUFFER, mReadbackBuffer);
++    const size_t size = size_t(width) * height * 4;
++    if (mReadbackSize != size) {
++        glBufferData(GL_PIXEL_PACK_BUFFER, size, nullptr, GL_STREAM_READ);
++        mReadbackSize = size;
++    }
 +    glBindFramebuffer(GL_READ_FRAMEBUFFER, fb.fbo);
 +    glReadBuffer(GL_COLOR_ATTACHMENT0);
-+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba8_buf);
-+    glBindFramebuffer(GL_READ_FRAMEBUFFER, previous);
-+    return true;
++    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
++    mReadbackFence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
++    glBindFramebuffer(GL_READ_FRAMEBUFFER, previousFramebuffer);
++    glBindBuffer(GL_PIXEL_PACK_BUFFER, previousBuffer);
++    glFlush();
++    return mReadbackFence != nullptr;
++}
++
++FramebufferReadbackResult GfxRenderingAPIOGL::PollFramebufferReadbackRGBA8(uint8_t* rgba8_buf, size_t size) {
++    if (!mReadbackFence || size != mReadbackSize) return FramebufferReadbackResult::Failed;
++    const GLenum status = glClientWaitSync(mReadbackFence, 0, 0);
++    if (status == GL_TIMEOUT_EXPIRED) return FramebufferReadbackResult::Pending;
++    glDeleteSync(mReadbackFence);
++    mReadbackFence = nullptr;
++    if (status == GL_WAIT_FAILED) return FramebufferReadbackResult::Failed;
++
++    GLint previousBuffer;
++    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &previousBuffer);
++    glBindBuffer(GL_PIXEL_PACK_BUFFER, mReadbackBuffer);
++    const void* data = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, size, GL_MAP_READ_BIT);
++    bool success = false;
++    if (data) {
++        std::memcpy(rgba8_buf, data, size);
++        success = glUnmapBuffer(GL_PIXEL_PACK_BUFFER) == GL_TRUE;
++    }
++    glBindBuffer(GL_PIXEL_PACK_BUFFER, previousBuffer);
++    return success ? FramebufferReadbackResult::Ready : FramebufferReadbackResult::Failed;
++}
++
++void GfxRenderingAPIOGL::CancelFramebufferReadbackRGBA8() {
++    if (mReadbackFence) glDeleteSync(mReadbackFence);
++    if (mReadbackBuffer) glDeleteBuffers(1, &mReadbackBuffer);
++    mReadbackFence = nullptr;
++    mReadbackBuffer = 0;
++    mReadbackSize = 0;
 +}
 +
 diff --git a/src/graphic/Fast3D/backends/gfx_opengl.h b/src/graphic/Fast3D/backends/gfx_opengl.h
-index be7356b0..4dab1af1 100644
+index be7356b0..52ea7f89 100644
 --- a/src/graphic/Fast3D/backends/gfx_opengl.h
 +++ b/src/graphic/Fast3D/backends/gfx_opengl.h
-@@ -87,0 +88 @@ class GfxRenderingAPIOGL final : public GfxRenderingAPI {
-+    bool ReadFramebufferRGBA8(int fbId, uint32_t width, uint32_t height, uint8_t* rgba8Buf) override;
-@@ -136 +137 @@ class GfxRenderingAPIOGL final : public GfxRenderingAPI {
+@@ -87,0 +88,3 @@ class GfxRenderingAPIOGL final : public GfxRenderingAPI {
++    bool BeginFramebufferReadbackRGBA8(int fbId, uint32_t width, uint32_t height) override;
++    FramebufferReadbackResult PollFramebufferReadbackRGBA8(uint8_t* rgba8Buf, size_t size) override;
++    void CancelFramebufferReadbackRGBA8() override;
+@@ -131,0 +135,3 @@ class GfxRenderingAPIOGL final : public GfxRenderingAPI {
++    GLuint mReadbackBuffer = 0;
++    GLsync mReadbackFence = nullptr;
++    size_t mReadbackSize = 0;
+@@ -136 +142 @@ class GfxRenderingAPIOGL final : public GfxRenderingAPI {
 -#endif
 \ No newline at end of file
 +#endif
 diff --git a/src/graphic/Fast3D/backends/gfx_rendering_api.h b/src/graphic/Fast3D/backends/gfx_rendering_api.h
-index 086b95c4..1be4d88f 100644
+index 086b95c4..37052c76 100644
 --- a/src/graphic/Fast3D/backends/gfx_rendering_api.h
 +++ b/src/graphic/Fast3D/backends/gfx_rendering_api.h
-@@ -65,0 +66,2 @@ class GfxRenderingAPI {
-+    // Optional full-color readback for a secondary display.
-+    virtual bool ReadFramebufferRGBA8(int, uint32_t, uint32_t, uint8_t*) { return false; }
+@@ -18,0 +19 @@ enum FilteringMode { FILTER_THREE_POINT, FILTER_LINEAR, FILTER_NONE };
++enum class FramebufferReadbackResult { Pending, Ready, Failed };
+@@ -65,0 +67,6 @@ class GfxRenderingAPI {
++    // Optional asynchronous full-color readback for a secondary display.
++    virtual bool BeginFramebufferReadbackRGBA8(int, uint32_t, uint32_t) { return false; }
++    virtual FramebufferReadbackResult PollFramebufferReadbackRGBA8(uint8_t*, size_t) {
++        return FramebufferReadbackResult::Failed;
++    }
++    virtual void CancelFramebufferReadbackRGBA8() {}
+diff --git a/src/graphic/Fast3D/backends/gfx_sdl2.cpp b/src/graphic/Fast3D/backends/gfx_sdl2.cpp
+index 7eed432d..cc3d4e94 100644
+--- a/src/graphic/Fast3D/backends/gfx_sdl2.cpp
++++ b/src/graphic/Fast3D/backends/gfx_sdl2.cpp
+@@ -637 +637,2 @@ void GfxWindowBackendSDL2::SyncFramerateWithTime() const {
+-    const int64_t next = previous_time + 10 * FRAME_INTERVAL_US_NUMERATOR / FRAME_INTERVAL_US_DENOMINATOR;
++    const int64_t interval = 10 * FRAME_INTERVAL_US_NUMERATOR / FRAME_INTERVAL_US_DENOMINATOR;
++    const int64_t next = previous_time + interval;
+@@ -668,4 +669,3 @@ void GfxWindowBackendSDL2::SyncFramerateWithTime() const {
+-    if (left > 0 && t - next < 10000) {
+-        // In case it takes some time for the application to wake up after sleep,
+-        // or inaccurate mTimer,
+-        // don't let that slow down the framerate.
++    if (t <= next + 2 * interval) {
++        // Keep the deadline through brief overruns so subsequent interpolated
++        // frames can catch up. Rebase after a longer stall, such as loading.
 diff --git a/src/graphic/Fast3D/interpreter.cpp b/src/graphic/Fast3D/interpreter.cpp
 index 607909ec..6ae2eb43 100644
 --- a/src/graphic/Fast3D/interpreter.cpp
