@@ -1,8 +1,8 @@
 #pragma once
 
-// 320:278 approximates the Thor's 1240:1080 panel without stretching assets.
-#define DUAL_HUD_WIDTH 320
-#define DUAL_HUD_HEIGHT 278
+// Logical coordinates at exactly the Thor's 1240:1080 aspect ratio.
+#define DUAL_HUD_WIDTH 310
+#define DUAL_HUD_HEIGHT 270
 #define DUAL_RADIO_PORTRAIT_X 14
 #define DUAL_RADIO_PORTRAIT_Y 198
 #define DUAL_RADIO_BOX_X 84

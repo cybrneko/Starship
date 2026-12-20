@@ -62,14 +62,18 @@ s32 Message_GetCharCount(u16* msgPtr) {
     return count;
 }
 
-void Message_DisplayChar(Gfx** gfxPtr, u16 msgChar, s32 xpos, s32 ypos) {
+static void Message_DisplayCharScaled(Gfx** gfxPtr, u16 msgChar, f32 xpos, f32 ypos) {
     f32 scale = DualScreen_UIScale();
     gDPLoadTextureBlock_4b((*gfxPtr)++, gTextCharTextures[msgChar >> 2], G_IM_FMT_CI, 16, 13, msgChar % 4U,
                            G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD,
                            G_TX_NOLOD);
-    gSPWideTextureRectangle((*gfxPtr)++, xpos << 2, ypos << 2, (s32)((xpos + 13 * scale) * 4),
+    gSPWideTextureRectangle((*gfxPtr)++, (s32)(xpos * 4), (s32)(ypos * 4), (s32)((xpos + 13 * scale) * 4),
                             (s32)((ypos + 13 * scale) * 4), G_TX_RENDERTILE, 64, 0,
                             (s32)(1024 / scale), (s32)(1024 / scale));
+}
+
+void Message_DisplayChar(Gfx** gfxPtr, u16 msgChar, s32 xpos, s32 ypos) {
+    Message_DisplayCharScaled(gfxPtr, msgChar, xpos, ypos);
 }
 
 bool Message_DisplayText(Gfx** gfxPtr, u16* msgPtr, s32 xPos, s32 yPos, s32 len) {
@@ -100,14 +104,14 @@ bool Message_DisplayText(Gfx** gfxPtr, u16* msgPtr, s32 xPos, s32 yPos, s32 len)
             case MSGCHAR_CRT:
             case MSGCHAR_CDN:
                 gDPSetPrimColor((*gfxPtr)++, 0x00, 0x00, 255, 255, 0, 255);
-                Message_DisplayChar(gfxPtr, msgPtr[i], xChar, yChar);
+                Message_DisplayCharScaled(gfxPtr, msgPtr[i], xChar, yChar);
                 xChar += 14 * scale;
                 print = true;
                 gDPSetPrimColor((*gfxPtr)++, 0x00, 0x00, 255, 255, 255, 255);
                 break;
             case MSGCHAR_SPC:
             default:
-                Message_DisplayChar(gfxPtr, msgPtr[i], xChar, yChar);
+                Message_DisplayCharScaled(gfxPtr, msgPtr[i], xChar, yChar);
                 xChar += 7 * scale;
                 print = true;
                 break;

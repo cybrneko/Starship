@@ -38,10 +38,33 @@ index 086b95c4..1be4d88f 100644
 +    // Optional full-color readback for a secondary display.
 +    virtual bool ReadFramebufferRGBA8(int, uint32_t, uint32_t, uint8_t*) { return false; }
 diff --git a/src/graphic/Fast3D/interpreter.cpp b/src/graphic/Fast3D/interpreter.cpp
-index 607909ec..4812b85f 100644
+index 607909ec..6ae2eb43 100644
 --- a/src/graphic/Fast3D/interpreter.cpp
 +++ b/src/graphic/Fast3D/interpreter.cpp
+@@ -1810 +1810 @@ void Interpreter::AdjustVIewportOrScissor(XYWidthHeight* area) {
+-        if (mActiveFrameBuffer->second.resize) {
++        if (mActiveFrameBuffer->second.resize || mActiveFrameBuffer->second.fixed_scale) {
 @@ -3461,0 +3462,3 @@ bool gfx_set_fb_handler_custom(F3DGfx** cmd0) {
 +        if (cmd->words.w0 & 1) {
 +            gfx->mRapi->ClearFramebuffer(true, false);
 +        }
+@@ -4255,0 +4259,3 @@ void Interpreter::StartFrame() {
++            if (fb.second.fixed_scale) {
++                continue;
++            }
+@@ -4393,0 +4400,7 @@ int Interpreter::CreateFrameBuffer(uint32_t width, uint32_t height, uint32_t nat
++int Interpreter::CreateFixedFrameBuffer(uint32_t width, uint32_t height, uint32_t pixel_width, uint32_t pixel_height) {
++    int fb = mRapi->CreateFramebuffer();
++    mRapi->UpdateFramebufferParameters(fb, pixel_width, pixel_height, 1, true, true, true, true);
++    mFrameBuffers[fb] = { width, height, pixel_width, pixel_height, width, height, false, true };
++    return fb;
++}
++
+diff --git a/src/graphic/Fast3D/interpreter.h b/src/graphic/Fast3D/interpreter.h
+index 950b25d1..d290faf9 100644
+--- a/src/graphic/Fast3D/interpreter.h
++++ b/src/graphic/Fast3D/interpreter.h
+@@ -348,0 +349 @@ struct FBInfo {
++    bool fixed_scale = false;               // Keep separate logical and pixel dimensions
+@@ -375,0 +377 @@ class Interpreter {
++    int CreateFixedFrameBuffer(uint32_t width, uint32_t height, uint32_t pixel_width, uint32_t pixel_height);

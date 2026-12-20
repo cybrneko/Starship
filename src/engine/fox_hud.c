@@ -340,8 +340,8 @@ void HUD_GoldRings_Draw(void) {
 
     if (DualScreen_IsDrawingHud()) {
         for (i = 1; i < ARRAY_COUNT(D_800D1AD8); i++) {
-            D_800D1AD8[i] = 135.0f;
-            D_800D1AC4[i] = 28.0f + (i - 1) * 19.0f;
+            D_800D1AD8[i] = 141.0f;
+            D_800D1AC4[i] = 29.0f + (i - 1) * 19.0f;
         }
     }
 
@@ -500,7 +500,7 @@ void HUD_GoldRings_Draw(void) {
 
 void HUD_TeamShields_Draw(f32 xPos, f32 yPos, s32 arg2) {
     f32 layoutScale = DualScreen_UIScale();
-    f32 xScale = 0.82f * layoutScale;
+    f32 xScale = (DualScreen_IsDrawingHud() ? 0.84f : 0.82f) * layoutScale;
     s32 pad;
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_75);
@@ -1955,8 +1955,8 @@ void HUD_RadarMark_Draw(s32 type) {
 
 // Scale the original radar frame, texture markers, and projected 3D marks
 // about a common center, leaving a reserved column for boss health.
-#define DUAL_RADAR_SCALE 1.45f
-#define DUAL_RADAR_CENTER_X 242.0f
+#define DUAL_RADAR_SCALE 1.5f
+#define DUAL_RADAR_CENTER_X 238.0f
 #define DUAL_RADAR_CENTER_Y 139.0f
 #define RADAR_CENTER_X 263.0f
 #define RADAR_CENTER_Y 185.0f
@@ -2398,7 +2398,7 @@ void HUD_IncomingMsg_Update(void) {
 
 void HUD_IncomingMsg_Draw(void) {
     f32 xPos = DualScreen_IsDrawingHud() ? 14.0f : 142.0f;
-    f32 yPos = DualScreen_IsDrawingHud() ? 145.0f : 18.0f;
+    f32 yPos = DualScreen_IsDrawingHud() ? 155.0f : 18.0f;
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
@@ -2511,7 +2511,9 @@ void HUD_PlayerShieldGauge_Draw(f32 x, f32 y) {
 
 void HUD_PlayerShield_GoldRings(void) {
     HUD_PlayerShieldGauge_Update();
-    HUD_PlayerShieldGauge_Draw(20.0f, DualScreen_IsDrawingHud() ? 21.0f : 18.0f);
+    // The left cap has transparent padding. Align its visible edge with boost.
+    HUD_PlayerShieldGauge_Draw(DualScreen_IsDrawingHud() ? 14.0f : 20.0f,
+                               DualScreen_IsDrawingHud() ? 21.0f : 18.0f);
     HUD_GoldRings_Draw();
 }
 
@@ -3675,20 +3677,20 @@ void HUD_VS_Radar(void) {
 static void HUD_InstrumentPanel_Draw(void) {
     RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 44, 65, 140, 120);
-    HUD_MsgWindowBg_Draw(10.0f, 7.0f, 300.0f / 24.0f, 66.0f / 17.0f);
-    HUD_MsgWindowBg_Draw(10.0f, 79.0f, 82.0f / 24.0f, 65.0f / 17.0f);
+    HUD_MsgWindowBg_Draw(10.0f, 7.0f, 290.0f / 24.0f, 66.0f / 17.0f);
+    HUD_MsgWindowBg_Draw(10.0f, 79.0f, 82.0f / 24.0f, 75.0f / 17.0f);
     RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 190, 215, 255, 255);
     Graphics_DisplaySmallText(20, 10, 1.0f, 1.0f, "SHIELD");
     if (gLevelMode != LEVELMODE_TURRET) {
         Graphics_DisplaySmallText(20, 41, 1.0f, 1.0f, "BOOST");
-        Graphics_DisplaySmallText(168, 48, 1.0f, 1.0f, "BOMBS");
+        Graphics_DisplaySmallText(168, 44, 1.0f, 1.0f, "BOMBS");
     }
     if (gCurrentLevel != LEVEL_TRAINING) {
-        Graphics_DisplaySmallText(168, 18, 1.0f, 1.0f, "LIVES");
+        Graphics_DisplaySmallText(168, 24, 1.0f, 1.0f, "LIVES");
     }
     Graphics_DisplaySmallText(20, 82, 1.0f, 1.0f, "HITS");
-    Graphics_DisplaySmallText(20, 119, 1.0f, 1.0f, "RINGS");
+    Graphics_DisplaySmallText(20, 121, 1.0f, 1.0f, "RINGS");
 }
 
 void HUD_SinglePlayer(void) {
@@ -3722,8 +3724,8 @@ void HUD_SinglePlayer(void) {
 
     if (D_hud_80161708 != 0) {
         CALL_CANCELLABLE_EVENT(DrawGoldRingsHUDEvent) {
-            HUD_Shield_GoldRings_Score(DualScreen_IsDrawingHud() ? 20.0f : 24.0f,
-                                       DualScreen_IsDrawingHud() ? 92.0f : 30.0f);
+            HUD_Shield_GoldRings_Score(DualScreen_IsDrawingHud() ? 21.0f : 24.0f,
+                                       DualScreen_IsDrawingHud() ? 90.0f : 30.0f);
         }
         CALL_CANCELLABLE_EVENT(DrawLivesCounterHUDEvent) {
             if (gCurrentLevel != LEVEL_TRAINING) {

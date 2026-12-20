@@ -19,6 +19,10 @@ extern "C" void Game_InitViewport(Gfx** displayList, uint8_t cameraCount, uint8_
 namespace {
 constexpr int HudWidth = DUAL_HUD_WIDTH;
 constexpr int HudHeight = DUAL_HUD_HEIGHT;
+// Render at twice the logical resolution. The 1.5x HUD assets get three
+// render pixels per texel, and the Thor panel has a further exact 2x scale.
+constexpr int HudPixelWidth = HudWidth * 2;
+constexpr int HudPixelHeight = HudHeight * 2;
 // Game-side anchor helpers retain the original 320x240 coordinate system.
 constexpr float HudAspect = 4.0f / 3.0f;
 std::unique_ptr<BottomDisplay> bottom;
@@ -29,7 +33,7 @@ bool hudUsed = false;
 bool lastFrameHadHud = false;
 bool hudPaused = false;
 float savedAspect = HudAspect;
-std::array<uint8_t, HudWidth * HudHeight * 4> pixels;
+std::array<uint8_t, HudPixelWidth * HudPixelHeight * 4> pixels;
 std::chrono::steady_clock::time_point nextPresentation;
 // Texture rectangles use the entire framebuffer directly. Perspective HUD
 // models retain their original 320x240 viewport at the top of the panel.
@@ -88,7 +92,7 @@ extern "C" void DualScreen_End(Gfx** displayList) {
     if (!drawingHud) return;
     gsSPResetFB((*displayList)++);
     Game_InitViewport(displayList, 1, 0);
-    gDPSetScissor((*displayList)++, G_SC_NON_INTERLACE, 0, 0, HudWidth, 240);
+    gDPSetScissor((*displayList)++, G_SC_NON_INTERLACE, 0, 0, 320, 240);
     GameEngine_GetInterpreter()->mCurDimensions.aspect_ratio = savedAspect;
     drawingHud = false;
 }
@@ -112,8 +116,8 @@ void DualScreen_Present() {
     bottom->Poll();
     if (!bottom->Ready()) return;
     if (framebuffer < 0) {
-        framebuffer = interpreter->CreateFrameBuffer(HudWidth, HudHeight, HudWidth, HudHeight, false);
-        fprintf(stderr, "Starship: HUD framebuffer created (%d)\n", framebuffer);
+        framebuffer = interpreter->CreateFixedFrameBuffer(HudWidth, HudHeight, HudPixelWidth, HudPixelHeight);
+        fprintf(stderr, "Starship: HUD framebuffer created (%d, %dx%d)\n", framebuffer, HudPixelWidth, HudPixelHeight);
         const char* fullscreen = std::getenv("STARSHIP_DUAL_FULLSCREEN");
         auto window = Ship::Context::GetInstance()->GetWindow();
         if ((!fullscreen || std::strcmp(fullscreen, "0") != 0) && !window->IsFullscreen()) {
@@ -130,7 +134,7 @@ void DualScreen_Present() {
         // The interpreter has finished and flushed the original HUD display list.
         // Offscreen OpenGL targets are inverted by Fast3D, so the first readback row is the top.
         auto readStart = std::chrono::steady_clock::now();
-        if (!api->ReadFramebufferRGBA8(framebuffer, HudWidth, HudHeight, pixels.data())) {
+        if (!api->ReadFramebufferRGBA8(framebuffer, HudPixelWidth, HudPixelHeight, pixels.data())) {
             fprintf(stderr, "Starship: HUD readback failed, using the primary HUD\n");
             bottom.reset();
             return;
@@ -159,7 +163,7 @@ void DualScreen_Present() {
                 readTimeMs = 0;
             }
         }
-        bottom->Present(pixels.data(), HudWidth, HudHeight);
+        bottom->Present(pixels.data(), HudPixelWidth, HudPixelHeight);
         lastFrameHadHud = true;
         nextPresentation = now + std::chrono::milliseconds(33);
     } else if (!hudUsed && lastFrameHadHud) {

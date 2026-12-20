@@ -713,7 +713,8 @@ void Radio_Draw(void) {
 
     if (((gRadioState > 0) && (gRadioState != 100)) && !gHideRadio) {
         Radio_CalculatePositions();
-        f32 teamX = DualScreen_IsDrawingHud() ? DUAL_RADIO_PORTRAIT_X : 22.0f;
+        // Compensate for the transparent left cap of the original shield texture.
+        f32 teamX = DualScreen_IsDrawingHud() ? DUAL_RADIO_PORTRAIT_X - 5.0f : 22.0f;
         f32 teamY = DualScreen_IsDrawingHud() ? DUAL_RADIO_TEAM_Y : 165.0f;
         f32 layoutScale = DualScreen_UIScale();
         func_radio_800BAAE8();
