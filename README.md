@@ -1,7 +1,40 @@
 [comment]: <> (Todo: Make Light Mode Image)
 [comment]: <> (Todo: Make Dark Mode Image)
 
-# Starship
+# Starship Dual-Screen Edition
+
+This fork of HarbourMasters' Starship adapts the game for native Linux on
+the AYN Thor running Armada OS and for ordinary multi-monitor Linux
+desktops. It renders the original instruments, dialogue, and campaign
+map on a separate screen while keeping gameplay on the primary display.
+
+## Using the dual-screen fork
+
+The fork uses OpenGL and supports native AArch64 and x86_64 builds. Open
+the F1 menu to set the following preferences.
+
+- **Graphics → Dual Screen Enabled** opens the separate instruments
+  display and defaults to off. Armada uses its existing secondary session;
+  desktop Linux opens a resizable instruments window.
+- **Graphics → Dynamic Bottom Screen Layout** adapts the HUD to the
+  secondary window and defaults to the fixed Thor layout.
+- **Graphics → Clock and Battery** controls the device readout.
+- **Settings → Campaign Checkpoints Enabled** enables resuming a campaign
+  at safe mission boundaries and defaults to on.
+- **Enhancements → Fixes → Rename Fortuna to Fichina** is an optional
+  display-name correction.
+
+For building this fork, including its pinned renderer, or extracting a
+supported player-owned ROM, follow the [native Linux build and launch
+instructions](docs/THOR-DEVELOPMENT.md#native-build-and-launch).
+
+Clone the dual-screen branch and its dependencies with:
+
+```sh
+git clone --recurse-submodules --branch thor-dual https://github.com/cybrneko/Starship.git
+```
+
+## Upstream Starship
 
 Developed by: 
 * [SonicDcer](https://www.github.com/sonicdcer)

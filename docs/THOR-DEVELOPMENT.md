@@ -18,11 +18,16 @@ natively on Artemis, an x86_64 NixOS workstation.
 | [Shipwright Android Dual Screen Bleeding Edge](https://github.com/Dizax-git/Shipwright-Android-Dual-Screen-Bleeding-Edge/tree/d76f5aad2b746fe2c633bfbd8180290dafa6e612) | `d76f5aad2b746fe2c633bfbd8180290dafa6e612` |
 | [Armada](https://github.com/armada-os/armada/tree/f5af3abd9e3bbc595cce8db777bbd0d9958ab895) | `f5af3abd9e3bbc595cce8db777bbd0d9958ab895` |
 
-The original Starship checkout is in `Starship/` under the development
-workspace, on branch `thor-dual`. The parent Git history advances the
-libultraship gitlink to the local patched commit. Until the libultraship
-fork is published, a fresh clone can recover the renderer source from the
-original pinned revision and the included patch with:
+The `thor-dual` branch preserves the upstream Starship history and pins
+the patched renderer from the [companion libultraship fork](https://github.com/cybrneko/libultraship/tree/starship-thor).
+To build from a fresh checkout, initialize the pinned submodules:
+
+```sh
+git clone --recurse-submodules --branch thor-dual https://github.com/cybrneko/Starship.git
+```
+
+The historical renderer patch is also retained for applying the focused
+changes to the original pinned upstream revision:
 
 ```sh
 git submodule update --init tools/Torch
