@@ -1,5 +1,8 @@
 #pragma once
 
+#define CVAR_DUAL_SCREEN_ENABLED "gDualScreenEnabled"
+#define CVAR_DUAL_SCREEN_DEVICE_STATUS "gDualScreenDeviceStatus"
+
 // Logical coordinates at exactly the Thor's 1240:1080 aspect ratio.
 #define DUAL_HUD_WIDTH 310
 #define DUAL_HUD_HEIGHT 270
@@ -48,6 +51,7 @@ int DualScreen_Begin(Gfx** displayList);
 int DualScreen_BeginIdle(Gfx** displayList, DualScreenIdleMode mode);
 void DualScreen_End(Gfx** displayList);
 int DualScreen_IsDrawingHud(void);
+int DualScreen_IsDeviceStatusEnabled(void);
 float DualScreen_UIScale(void);
 void DualScreen_SetViewport(Gfx** displayList, int orthographic);
 void DualScreen_SetRadarViewport(Gfx** displayList);
@@ -62,6 +66,7 @@ void DualScreen_DrawMapDeviceStatus(void);
 // Called only on the thread owning the graphics context, after a rendered frame.
 void DualScreen_Present();
 void DualScreen_Shutdown();
+bool DualScreen_LaunchAllows();
 extern double perfHudReadMs;
 extern double perfHudSubmitMs;
 #endif

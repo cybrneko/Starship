@@ -3698,6 +3698,9 @@ static void HUD_DeviceBatteryGauge_Draw(const DualScreenDeviceStatus* status, f3
 }
 
 void DualScreen_DrawDeviceStatus(void) {
+    if (!DualScreen_IsDeviceStatusEnabled()) {
+        return;
+    }
     const DualScreenDeviceStatus* status = DualScreen_GetDeviceStatus();
     const f32 textScale = 0.75f;
     char clockText[6];
@@ -3735,6 +3738,9 @@ void DualScreen_DrawDeviceStatus(void) {
 }
 
 void DualScreen_DrawMapDeviceStatus(void) {
+    if (!DualScreen_IsDeviceStatusEnabled()) {
+        return;
+    }
     const DualScreenDeviceStatus* status = DualScreen_GetDeviceStatus();
     const s32 margin = 12;
     const s32 y = DUAL_HUD_HEIGHT - margin - 8;

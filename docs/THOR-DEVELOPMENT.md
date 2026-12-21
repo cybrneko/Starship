@@ -124,6 +124,18 @@ looks for Armada's stable secondary socket. `STARSHIP_DUAL_FULLSCREEN=0`
 keeps the existing window mode. The CMake option
 `-DSTARSHIP_BOTTOM_WAYLAND=OFF` builds without the Wayland integration.
 
+In the F1 **Graphics** menu, **Dual Screen Enabled** defaults to enabled
+and is saved in `starship.cfg.json`. Turning it off restores the original
+gameplay HUD, map layout and camera, prologue, and single-screen menus,
+and closes Starship's private secondary Wayland surface so Armada's
+existing lower-screen client can become visible again. Campaign
+checkpoints remain available in either mode. Turn the option back on to
+reopen the secondary surface during the same game session. A launch with
+`STARSHIP_DUAL=0` forces the feature off. The optional **Clock and Battery**
+checkbox controls the device readout on the gameplay and map panels,
+including during pause. Its saved preference is retained while dual-screen
+mode is disabled.
+
 On Ariadne, the top Gamescope session reports a 120 Hz display mode,
 but the game-side SDL swap interval can limit Starship to 60 rendered
 frames per second when Enable Vsync is checked. With interpolation set
@@ -575,6 +587,17 @@ the original direct Venom transition. A Z shortcut is also available.
   ten-second samples. The audio queue stayed above 1,200 samples, the
   lower map updated about 28–29 times per second, and the user confirmed
   clear audio.
+- Both new Graphics menu preferences were tested in the native build.
+  The user resumed the saved Meteo campaign and disabled dual-screen
+  mode during the session. A paused Meteo capture showed the original
+  shield, hits, rings, boost, lives and bombs in their single-screen
+  positions. The lower capture showed Armada's normal BottomDash game
+  artwork and OS status readouts, confirming that the game's private
+  secondary surface had closed. Re-enabling dual screen restored the
+  lower instrument panel and active Peppy portrait, shield and message.
+  The configuration file recorded the checkbox values and the user
+  confirmed that both options worked. The map camera also switches its
+  overview target on the next idle or route-selection update.
 
 ## Remaining hardware verification
 

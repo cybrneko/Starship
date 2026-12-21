@@ -1119,6 +1119,8 @@ Gfx* sMapPlanets[PLANET_MAX] = {
     gMapTitaniaDL, gMapAquasDL,  gMapFortunaDL, gMapVenomDL,   aMapSolarDL,
 };
 
+static bool sMapOverviewUsesDualScreen;
+
 void Map_8019E800(void);
 void Map_Setup(void);
 void Map_Setup_Play(void);
@@ -1331,6 +1333,7 @@ void Map_Setup(void) {
     sMapCamUpX = 0.0f;
     sMapCamUpY = 1.0f;
     sMapCamUpZ = 0.0f;
+    sMapOverviewUsesDualScreen = false;
     sMapCamAtX = -150.55215f;
     sMapCamAtY = -489.68f;
     sMapCamAtZ = 0.0f;
@@ -1576,7 +1579,8 @@ void Map_Setup_GameOver(void) {
 
 static void Map_GetOverviewCamera(Vec3f* target, f32* distance) {
     *distance = 3375.0f;
-    if (DualScreen_IsAvailable()) {
+    sMapOverviewUsesDualScreen = DualScreen_IsAvailable();
+    if (sMapOverviewUsesDualScreen) {
         // The original orbit is offset toward space reserved for the route
         // strip. Center it on Solar while preserving the original zoom.
         target->x = target->y = target->z = 0.0f;
@@ -1984,12 +1988,14 @@ void Map_Update(void) {
             break;
     }
 
-    if (sMapState == MAP_IDLE && (previousState == MAP_PROLOGUE || previousState == MAP_LYLAT_CARD)) {
+    bool overviewChanged = (sMapState == MAP_IDLE || sMapState == MAP_PATH_CHANGE) &&
+                           (sMapOverviewUsesDualScreen != (DualScreen_IsAvailable() != 0));
+    if (overviewChanged || (sMapState == MAP_IDLE && (previousState == MAP_PROLOGUE || previousState == MAP_LYLAT_CARD))) {
         Map_SetOverviewCamera();
     }
 
     if ((sMapState == MAP_PROLOGUE) || (sMapState == MAP_LYLAT_CARD) || (sMapState == MAP_GAME_OVER) ||
-        (sMapState == MAP_IDLE)) {
+        (sMapState == MAP_IDLE) || overviewChanged) {
         Map_SetCamRot(sMapCamAtX, sMapCamAtY, sMapCamAtZ, &sMapCamEyeX, &sMapCamEyeY, &sMapCamEyeZ, D_menu_801CDA14,
                       D_menu_801CDA0C + D_menu_801CDA18, D_menu_801CDA10 + D_menu_801CDA1C);
         Camera_SetStarfieldPos(sMapCamEyeX, sMapCamEyeY, sMapCamEyeZ, sMapCamAtX, sMapCamAtY, sMapCamAtZ);

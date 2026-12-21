@@ -301,7 +301,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND STARSHIP_BOTTOM_WAYLAND)
                 COMMAND ${BOTTOM_WAYLAND_SCANNER} private-code ${BOTTOM_XDG_XML} ${BOTTOM_XDG_CODE}
                 DEPENDS ${BOTTOM_XDG_XML} VERBATIM)
             target_sources(${PROJECT_NAME} PRIVATE ${BOTTOM_XDG_HEADER} ${BOTTOM_XDG_CODE})
-            set_source_files_properties(src/port/dual/BottomDisplay.cpp src/port/dual/DualScreen.cpp
+            set_source_files_properties(src/port/dual/BottomDisplay.cpp src/port/dual/DualScreen.cpp src/port/ui/ImguiUI.cpp
                 PROPERTIES COMPILE_DEFINITIONS STARSHIP_BOTTOM_WAYLAND)
             target_link_libraries(${PROJECT_NAME} PRIVATE PkgConfig::BOTTOM_WAYLAND)
         endif()

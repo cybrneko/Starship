@@ -29,6 +29,8 @@ constexpr float HudAspect = 4.0f / 3.0f;
 std::unique_ptr<BottomDisplay> bottom;
 int framebuffer = -1;
 bool initialized = false;
+bool enabledForFrame = false;
+bool deviceStatusEnabled = true;
 bool drawingHud = false;
 bool hudUsed = false;
 bool lastFrameHadHud = false;
@@ -69,12 +71,33 @@ Vp prologueViewport = { { { 640, 480, G_MAXZ / 2, 0 },
                          { (160 + DUAL_MAP_X_OFFSET) * 4, (HudHeight - 120 + 5) * 4, G_MAXZ / 2, 0 } } };
 }
 
+bool DualScreen_LaunchAllows() {
+#ifdef STARSHIP_BOTTOM_WAYLAND
+    static const bool allowed = [] {
+        const char* setting = std::getenv("STARSHIP_DUAL");
+        return !setting || std::strcmp(setting, "1") == 0;
+    }();
+    return allowed;
+#else
+    return false;
+#endif
+}
+
 extern "C" void DualScreen_NewFrame() {
+    // Apply configuration changes only before building a new display list.
+    // The current list may still be replayed for interpolated frames.
+    enabledForFrame = DualScreen_LaunchAllows() && CVarGetInteger(CVAR_DUAL_SCREEN_ENABLED, 1);
+    const bool showStatus = CVarGetInteger(CVAR_DUAL_SCREEN_DEVICE_STATUS, 1) != 0;
+    if (deviceStatusEnabled != showStatus) {
+        deviceStatusEnabled = showStatus;
+        deviceStatusRevision++;
+        nextDevicePoll = {};
+    }
     hudUsed = false;
     idleRequested = false;
     idleUsed = DUAL_IDLE_NONE;
     hudPaused = false;
-    if (bottom) bottom->Poll();
+    if (enabledForFrame && bottom) bottom->Poll();
 }
 
 extern "C" void DualScreen_SetPaused(int paused) {
@@ -82,11 +105,15 @@ extern "C" void DualScreen_SetPaused(int paused) {
 }
 
 extern "C" int DualScreen_IsAvailable() {
-    return framebuffer >= 0 && bottom && bottom->Ready();
+    return enabledForFrame && framebuffer >= 0 && bottom && bottom->Ready();
 }
 
 extern "C" int DualScreen_IsDrawingHud() {
     return drawingHud;
+}
+
+extern "C" int DualScreen_IsDeviceStatusEnabled() {
+    return drawingHud && deviceStatusEnabled;
 }
 
 extern "C" float DualScreen_UIScale() {
@@ -152,12 +179,12 @@ extern "C" void DualScreen_SetPrologueViewport(Gfx** displayList) {
 }
 
 extern "C" int DualScreen_Begin(Gfx** displayList) {
+    if (drawingHud || !DualScreen_IsAvailable()) return false;
     static bool reported = false;
     if (!reported) {
         fprintf(stderr, "Starship: HUD pass requested, framebuffer=%d ready=%d\n", framebuffer, bottom && bottom->Ready());
         reported = true;
     }
-    if (drawingHud || !DualScreen_IsAvailable()) return false;
     auto* interpreter = GameEngine_GetInterpreter();
     savedAspect = interpreter->mCurDimensions.aspect_ratio;
     interpreter->mCurDimensions.aspect_ratio = HudAspect;
@@ -198,12 +225,15 @@ void DualScreen_Present() {
     perfHudReadMs = 0.0;
     perfHudSubmitMs = 0.0;
 #ifdef STARSHIP_BOTTOM_WAYLAND
+    if (!enabledForFrame) {
+        if (initialized) DualScreen_Shutdown();
+        return;
+    }
     auto* interpreter = GameEngine_GetInterpreter();
     auto* api = interpreter->GetCurrentRenderingAPI();
     if (!initialized) {
         initialized = true;
         const char* setting = std::getenv("STARSHIP_DUAL");
-        if (setting && std::strcmp(setting, "1") != 0) return;
         if (std::strcmp(api->GetName(), "OpenGL") != 0) return;
         if (!setting) {
             const char* runtime = std::getenv("XDG_RUNTIME_DIR");
@@ -250,7 +280,8 @@ void DualScreen_Present() {
         // A capture from a previous display mode or before a pause is stale.
         // Drop it when the presenter or the display-list state has changed.
         const bool matchingPause = pendingCapture.paused == hudPaused || (!lastFrameHadHud && hudPaused);
-        if (hudUsed && idleUsed == pendingCapture.idle && matchingPause && bottom->CanPresent()) {
+        if (hudUsed && idleUsed == pendingCapture.idle && matchingPause &&
+            pendingCapture.statusRevision == deviceStatusRevision && bottom->CanPresent()) {
             if (pendingCapture.statusOnly) {
                 constexpr int left = DUAL_STATUS_LEFT * 2;
                 constexpr int top = DUAL_STATUS_TOP * 2;
@@ -320,8 +351,13 @@ void DualScreen_Present() {
 }
 
 void DualScreen_Shutdown() {
-    if (framebuffer >= 0) {
+    if (initialized && framebuffer >= 0) {
         GameEngine_GetInterpreter()->GetCurrentRenderingAPI()->CancelFramebufferReadbackRGBA8();
     }
     bottom.reset();
+    initialized = false;
+    pendingCapture = {};
+    lastFrameHadHud = false;
+    idlePresented = DUAL_IDLE_NONE;
+    nextPresentation = {};
 }

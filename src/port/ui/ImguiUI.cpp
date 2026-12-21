@@ -11,6 +11,7 @@
 #include <libultraship/libultraship.h>
 #include <Fast3D/interpreter.h>
 #include "port/Engine.h"
+#include "port/dual/DualScreen.h"
 #include "port/notification/notification.h"
 #include "utils/StringHelper.h"
 
@@ -353,6 +354,22 @@ void DrawSettingsMenu(){
 
     ImGui::SetCursorPosY(0.0f);
     if (UIWidgets::BeginMenu("Graphics")) {
+#ifdef STARSHIP_BOTTOM_WAYLAND
+        const bool launchAllowsDualScreen = DualScreen_LaunchAllows();
+        UIWidgets::CVarCheckbox("Dual Screen Enabled", CVAR_DUAL_SCREEN_ENABLED, {
+            .tooltip = "Use the secondary display for the HUD, campaign map, and cutscenes. Turn off to restore the original single-screen layout. Campaign checkpoints still work.",
+            .disabled = !launchAllowsDualScreen,
+            .disabledTooltip = "The STARSHIP_DUAL launch option has disabled dual-screen mode.",
+            .defaultValue = true,
+        });
+        UIWidgets::CVarCheckbox("Clock and Battery", CVAR_DUAL_SCREEN_DEVICE_STATUS, {
+            .tooltip = "Show the clock and battery readout on the secondary gameplay and map screens.",
+            .disabled = !launchAllowsDualScreen || !CVarGetInteger(CVAR_DUAL_SCREEN_ENABLED, 1),
+            .disabledTooltip = "Enable Dual Screen Enabled to change this setting.",
+            .defaultValue = true,
+        });
+        UIWidgets::PaddedSeparator();
+#endif
         UIWidgets::WindowButton("Resolution Editor", "gAdvancedResolutionEditorEnabled", GameUI::mAdvancedResolutionSettingsWindow);
 
         UIWidgets::Spacer(0);
