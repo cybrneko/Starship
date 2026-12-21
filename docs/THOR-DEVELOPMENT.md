@@ -13,7 +13,7 @@ natively on Artemis, an x86_64 NixOS workstation.
 | [HarbourMasters/Starship v2.0.0](https://github.com/HarbourMasters/Starship/tree/cb19785b51698185a688e17ba1a34c7889195bdb) | `cb19785b51698185a688e17ba1a34c7889195bdb` |
 | [Pinned libultraship](https://github.com/Kenix3/libultraship/tree/45c4f8d6c19c6176f5e0918917c655ea09ecc212) | `45c4f8d6c19c6176f5e0918917c655ea09ecc212` |
 | [Pinned Torch](https://github.com/HarbourMasters/Torch/tree/f75facb20883570ed091e8ae733ec0539f606e57) | `f75facb20883570ed091e8ae733ec0539f606e57` |
-| Local libultraship revision | `10919ea54f03f21991fc1199c3d9d5b6c08a9a24` (fixed-framebuffer resizing, based on auxiliary SDL window input isolation revision `5c14dc10c41e4ee099be3e0ef9032d8a9f51f488`) |
+| Fork libultraship revision | `1f9f06a243b2f01c7f09798832109bad4aaf77cd` (README update; renderer code matches `10919ea54f03f21991fc1199c3d9d5b6c08a9a24`, with fixed-framebuffer resizing and auxiliary SDL window input isolation) |
 | [Shipwright Android Dual Screen](https://github.com/chilhaps/Shipwright-Android-Dual-Screen/tree/33185ad59e011959aa6a6fbcf4a854f123b7e4a3) | `33185ad59e011959aa6a6fbcf4a854f123b7e4a3` |
 | [Shipwright Android Dual Screen Bleeding Edge](https://github.com/Dizax-git/Shipwright-Android-Dual-Screen-Bleeding-Edge/tree/d76f5aad2b746fe2c633bfbd8180290dafa6e612) | `d76f5aad2b746fe2c633bfbd8180290dafa6e612` |
 | [Armada](https://github.com/armada-os/armada/tree/f5af3abd9e3bbc595cce8db777bbd0d9958ab895) | `f5af3abd9e3bbc595cce8db777bbd0d9958ab895` |

@@ -3,10 +3,17 @@
 
 # Starship Dual-Screen Edition
 
-This fork of HarbourMasters' Starship adapts the game for native Linux on
-the AYN Thor running Armada OS and for ordinary multi-monitor Linux
-desktops. It renders the original instruments, dialogue, and campaign
-map on a separate screen while keeping gameplay on the primary display.
+I started this fork of HarbourMasters' Starship because I wanted to play
+Star Fox 64 natively on my AYN Thor running Armada OS, with an uncluttered
+gameplay screen and the original instruments, dialogue, and campaign map
+on the lower display. The fork also adds campaign checkpoints and supports
+ordinary multi-monitor Linux desktops.
+
+**AI-generated code disclaimer:** The changes in this fork were developed
+primarily using AI-generated code from OpenAI Codex, under my direction
+and with iterative testing on ARM64 and x86_64 Linux. These changes may
+contain bugs, and their use is at your own discretion. The upstream
+project and its original authors are credited below.
 
 ## Using the dual-screen fork
 
