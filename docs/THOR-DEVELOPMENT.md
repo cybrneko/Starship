@@ -780,8 +780,59 @@ the original direct Venom transition. A Z shortcut is also available.
   private secondary compositor logged the expected HUD fallback;
   the primary compositor continued at 60 FPS and the game exited
   normally. These were local x86 tests using isolated display
-  sessions. The new changes have yet to be compiled and visually
-  verified on Ariadne, which the user took with them during development.
+  sessions. At that point the new changes had yet to be compiled or
+  visually verified on Ariadne, which the user took with them during
+  development.
+
+### Native publication builds (2026-12-20)
+
+After the user verified the updated x86 build, source revision
+`dc8610d4db64b8da431284186f9f275ad57beb0e` and the pinned renderer
+were synchronized to Ariadne. The previous remote source files were
+backed up and compared with the local commit history before the
+update. A checksum-only rsync verification confirmed the synchronized
+source matched the local revision. The existing Fedora 44 ARM64
+development container built both targets successfully. The updated
+`build-native/Starship` is the executable used by the existing Steam
+shortcut, and the previous executable was retained in the build
+directory. Both ARM64 executables use the native Linux interpreter
+and all shared library dependencies resolve on Armada OS. This
+revision still awaits visual verification on the physical Thor.
+
+Artemis retains the tested NixOS build in `build-x86/`. For publication
+to ordinary Linux systems, a separate native x86_64 Release build
+was compiled inside a rootless Fedora 44 container with project-local
+storage under `build-x86/publish-container/`. The source tree came
+from the exact committed Starship, libultraship, and Torch revisions,
+with the pinned cached dependency sources. This build uses
+`/lib64/ld-linux-x86-64.so.2` and conventional shared-library SONAMEs.
+The release archives target Fedora 44-compatible runtime libraries,
+including glibc 2.43 and spdlog 1.15 / fmt 11. Older or incompatible
+distributions can build the same source with their native toolchain.
+
+The Fedora x86 asset tool independently extracted the player's US 1.1
+ROM using the publication staging metadata. ZIP integrity checks passed
+and the CRC and uncompressed size of all 15,898 game entries and 13
+port entries matched the existing verified archives. Both executables'
+runtime dependencies resolved inside Fedora. The x86 game ran in a
+private X11 session with the game and shader archives beside its
+executable. It rendered both windows, resized to the expanded 480x270
+logical canvas, displayed the narration and spinning Arwing, wrote a
+new campaign checkpoint, returned to the 310x270 Thor-proportioned map,
+and exited with status zero. The publication smoke test used a
+temporary container and no player's live data.
+
+The publication artifacts are staged locally in
+`build-x86/publish/dc8610d4/` as
+`Starship-Dual-linux-aarch64-dc8610d4.tar.gz` and
+`Starship-Dual-linux-x86_64-dc8610d4.tar.gz`, together with
+`SHA256SUMS`. The ARM64 executables were copied from Ariadne and
+their checksums matched. Each archive contains the two executables,
+the upstream tracked asset-extraction metadata and port inputs,
+license notices, runtime-library requirements, and setup instructions.
+The player's ROM, generated O2R archives, EEPROM, checkpoints and
+configuration files are excluded. Each player runs the supplied
+`starship-assets` utility to generate their local O2R archives.
 
 ## Remaining hardware verification
 
