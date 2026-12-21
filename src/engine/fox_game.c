@@ -368,8 +368,10 @@ static void Game_DrawCockpitBackground(void) {
     gDPSetPrimColor(gMasterDisp++, 0, 0, 28, 34, 45, 255);
     gDPLoadTextureBlock(gMasterDisp++, D_arwing_30129F0, G_IM_FMT_RGBA, G_IM_SIZ_16b, 32, 32, 0,
                         G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, 5, 5, G_TX_NOLOD, G_TX_NOLOD);
-    gSPWideTextureRectangle(gMasterDisp++, 0, 0, DUAL_HUD_WIDTH * 4, DUAL_HUD_HEIGHT * 4,
-                            G_TX_RENDERTILE, 0, 0, 32 * 1024 / DUAL_HUD_WIDTH, 32 * 1024 / DUAL_HUD_HEIGHT);
+    const s32 width = DualScreen_HudWidth();
+    const s32 height = DualScreen_HudHeight();
+    gSPWideTextureRectangle(gMasterDisp++, 0, 0, width * 4, height * 4,
+                            G_TX_RENDERTILE, 0, 0, 32 * 1024 / width, 32 * 1024 / height);
 }
 
 static void Game_DrawIdlePanel(DualScreenIdleMode mode) {
@@ -410,8 +412,8 @@ static void Game_DrawIdlePanel(DualScreenIdleMode mode) {
         RCP_SetupDL(&gMasterDisp, SETUPDL_83_OPTIONAL);
         gDPSetPrimColor(gMasterDisp++, 0, 0, 8, 0, 1, 255);
         Lib_TextureRect_IA16(&gMasterDisp, emblemMask, 64, 32,
-                             (DUAL_HUD_WIDTH - 64.0f * emblemScale) / 2.0f,
-                             (DUAL_HUD_HEIGHT - 32.0f * emblemScale) / 2.0f, emblemScale, emblemScale);
+                             (DualScreen_HudWidth() - 64.0f * emblemScale) / 2.0f,
+                             (DualScreen_HudHeight() - 32.0f * emblemScale) / 2.0f, emblemScale, emblemScale);
     }
     DualScreen_End(&gMasterDisp);
 }

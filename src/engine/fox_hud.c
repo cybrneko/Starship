@@ -213,10 +213,10 @@ void HUD_TeamDownWrench_Draw(s32 arg0) {
             }
         }
     } else {
-        f32 x = DualScreen_IsDrawingHud() ? DUAL_RADIO_PORTRAIT_X + 22.0f * DualScreen_UIScale() : 48.0f;
+        f32 x = DualScreen_IsDrawingHud() ? DUAL_RADIO_PORTRAIT_X + DualScreen_CenterOffsetX() + 22.0f * DualScreen_UIScale() : 48.0f;
         f32 y = 0.0f;
         HUD_MatrixTranslateCoordLeft(&x, &y);
-        y = DualScreen_IsDrawingHud() ? SCREEN_HEIGHT / 2.0f - DUAL_RADIO_PORTRAIT_Y - 22.0f * DualScreen_UIScale() : -81.0f;
+        y = DualScreen_IsDrawingHud() ? SCREEN_HEIGHT / 2.0f - DUAL_RADIO_PORTRAIT_Y - DualScreen_RadioOffsetY() - 22.0f * DualScreen_UIScale() : -81.0f;
         Lib_InitOrtho(&gMasterDisp);
         Matrix_Push(&gGfxMatrix);
         Matrix_Translate(gGfxMatrix, x, y, -600.0f, MTXF_APPLY);
@@ -343,7 +343,7 @@ void HUD_GoldRings_Draw(void) {
     if (DualScreen_IsDrawingHud()) {
         for (i = 1; i < ARRAY_COUNT(D_800D1AD8); i++) {
             D_800D1AD8[i] = 63.0f;
-            D_800D1AC4[i] = 149.0f + (i - 1) * 19.0f;
+            D_800D1AC4[i] = 149.0f + DualScreen_CenterOffsetX() + (i - 1) * 19.0f;
         }
     }
 
@@ -1965,11 +1965,11 @@ void HUD_RadarMark_Draw(s32 type) {
 #define RADAR_CENTER_Y 185.0f
 
 static f32 HUD_RadarLayoutX(f32 x) {
-    return DualScreen_IsDrawingHud() ? DUAL_RADAR_CENTER_X + (x - RADAR_CENTER_X) * DUAL_RADAR_SCALE : x;
+    return DualScreen_IsDrawingHud() ? DUAL_RADAR_CENTER_X + DualScreen_CenterOffsetX() + (x - RADAR_CENTER_X) * DUAL_RADAR_SCALE : x;
 }
 
 static f32 HUD_RadarLayoutY(f32 y) {
-    return DualScreen_IsDrawingHud() ? DUAL_RADAR_CENTER_Y + (y - RADAR_CENTER_Y) * DUAL_RADAR_SCALE : y;
+    return DualScreen_IsDrawingHud() ? DUAL_RADAR_CENTER_Y + DualScreen_RadarOffsetY() + (y - RADAR_CENTER_Y) * DUAL_RADAR_SCALE : y;
 }
 
 void HUD_RadarWindow_Draw(f32 x, f32 y) {
@@ -2313,8 +2313,8 @@ void HUD_RadioCharacterName_Draw(void) {
         RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 0, 255);
 
-        f32 xPos = DualScreen_IsDrawingHud() ? DUAL_RADIO_BOX_X : OTRGetRectDimensionFromLeftEdgeOverride(73.0f);
-        s32 yPos = DualScreen_IsDrawingHud() ? DUAL_RADIO_NAME_Y : 173;
+        f32 xPos = DualScreen_IsDrawingHud() ? DUAL_RADIO_BOX_X + DualScreen_CenterOffsetX() : OTRGetRectDimensionFromLeftEdgeOverride(73.0f);
+        s32 yPos = DualScreen_IsDrawingHud() ? DUAL_RADIO_NAME_Y + DualScreen_RadioOffsetY() : 173;
         f32 layoutScale = DualScreen_UIScale();
 
         switch ((s32) gRadioMsgRadioId) {
@@ -2402,8 +2402,8 @@ void HUD_IncomingMsg_Update(void) {
 }
 
 void HUD_IncomingMsg_Draw(void) {
-    f32 xPos = DualScreen_IsDrawingHud() ? 225.0f : 142.0f;
-    f32 yPos = DualScreen_IsDrawingHud() ? 200.0f : 18.0f;
+    f32 xPos = DualScreen_IsDrawingHud() ? 225.0f + DualScreen_ExtraWidth() : 142.0f;
+    f32 yPos = DualScreen_IsDrawingHud() ? 200.0f + DualScreen_RadarOffsetY() : 18.0f;
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
@@ -2694,10 +2694,10 @@ void HUD_RadioDamage_Draw(void) {
     if ((D_80161788 != 0) || (D_8016178C != 0)) {
         RCP_SetupDL(&gMasterDisp, SETUPDL_12);
         gDPSetPrimColor(gMasterDisp++, 0, 0, r, g, b, alpha);
-        f32 x = DualScreen_IsDrawingHud() ? DUAL_RADIO_PORTRAIT_X + 22.0f * DualScreen_UIScale() : 48.0f;
+        f32 x = DualScreen_IsDrawingHud() ? DUAL_RADIO_PORTRAIT_X + DualScreen_CenterOffsetX() + 22.0f * DualScreen_UIScale() : 48.0f;
         f32 y = 0.0f;
         HUD_MatrixTranslateCoordLeft(&x, &y);
-        y = DualScreen_IsDrawingHud() ? SCREEN_HEIGHT / 2.0f - DUAL_RADIO_PORTRAIT_Y - 22.0f * DualScreen_UIScale() : -81.0f;
+        y = DualScreen_IsDrawingHud() ? SCREEN_HEIGHT / 2.0f - DUAL_RADIO_PORTRAIT_Y - DualScreen_RadioOffsetY() - 22.0f * DualScreen_UIScale() : -81.0f;
         Lib_InitOrtho(&gMasterDisp);
         Matrix_Push(&gGfxMatrix);
         Matrix_Translate(gGfxMatrix, x, y, -139.4f, MTXF_APPLY);
@@ -3240,7 +3240,7 @@ void HUD_DrawBossHealth(void) {
         Math_SmoothStepToF(&D_801616C0, 25.0f, 0.3f, 4.0f, 4.0f);
 
         sp3C = D_801616C0 + (DualScreen_IsDrawingHud() ? 10.0f : 0.0f);
-        temp1 = DualScreen_IsDrawingHud() ? 169.0f : 52.0f;
+        temp1 = DualScreen_IsDrawingHud() ? 169.0f + DualScreen_RadarOffsetY() : 52.0f;
         temp2 = sp3C + 5.0f;
         temp3 = temp1 + 3.0f;
         temp4 = sp3C + 6.0f;
@@ -3359,8 +3359,8 @@ void HUD_DrawCountdown(s32* countdown, f32 scale) {
     }
 
     if (gPlayState != PLAY_PAUSE) {
-        HUD_DisplayCountdown(DualScreen_IsDrawingHud() ? 222.0f : 176.0f,
-                             DualScreen_IsDrawingHud() ? 176.0f : 22.0f, countdown, scale);
+        HUD_DisplayCountdown(DualScreen_IsDrawingHud() ? 222.0f + DualScreen_ExtraWidth() : 176.0f,
+                             DualScreen_IsDrawingHud() ? 176.0f + DualScreen_RadarOffsetY() : 22.0f, countdown, scale);
     }
 }
 
@@ -3703,6 +3703,8 @@ void DualScreen_DrawDeviceStatus(void) {
     }
     const DualScreenDeviceStatus* status = DualScreen_GetDeviceStatus();
     const f32 textScale = 0.75f;
+    const s32 xOffset = DualScreen_ExtraWidth();
+    const s32 yOffset = DualScreen_ExtraHeight();
     char clockText[6];
     char batteryText[12];
     s32 textX;
@@ -3711,13 +3713,13 @@ void DualScreen_DrawDeviceStatus(void) {
     // original countdown and incoming-radio indicators.
     RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 30, 42, 80, 150);
-    HUD_MsgWindowBg_Draw(216.0f, 236.0f, 84.0f / 24.0f, 30.0f / 17.0f);
+    HUD_MsgWindowBg_Draw(216.0f + xOffset, 236.0f + yOffset, 84.0f / 24.0f, 30.0f / 17.0f);
 
     RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 190, 215, 255, 255);
     memcpy(clockText, status->clockText, sizeof(clockText));
-    textX = 298 - (s32) (Graphics_GetSmallTextWidth(clockText) * textScale);
-    Graphics_DisplaySmallText(textX, 239, textScale, textScale, clockText);
+    textX = 298 + xOffset - (s32) (Graphics_GetSmallTextWidth(clockText) * textScale);
+    Graphics_DisplaySmallText(textX, 239 + yOffset, textScale, textScale, clockText);
 
     if (status->batteryPercent < 0) {
         return;
@@ -3725,16 +3727,16 @@ void DualScreen_DrawDeviceStatus(void) {
 
     if (status->batteryState == DUAL_BATTERY_CHARGING || status->batteryState == DUAL_BATTERY_FULL) {
         gDPSetPrimColor(gMasterDisp++, 0, 0, 110, 255, 150, 255);
-        Graphics_DisplaySmallText(219, 239, textScale, textScale,
+        Graphics_DisplaySmallText(219 + xOffset, 239 + yOffset, textScale, textScale,
                                   status->batteryState == DUAL_BATTERY_CHARGING ? "CHG" : "FULL");
     }
 
-    HUD_DeviceBatteryGauge_Draw(status, 220.0f, 252.0f);
+    HUD_DeviceBatteryGauge_Draw(status, 220.0f + xOffset, 252.0f + yOffset);
 
     // The game's small font has no percent glyph.
     snprintf(batteryText, sizeof(batteryText), "%d PCT", status->batteryPercent);
-    textX = 298 - (s32) (Graphics_GetSmallTextWidth(batteryText) * textScale);
-    Graphics_DisplaySmallText(textX, 252, textScale, textScale, batteryText);
+    textX = 298 + xOffset - (s32) (Graphics_GetSmallTextWidth(batteryText) * textScale);
+    Graphics_DisplaySmallText(textX, 252 + yOffset, textScale, textScale, batteryText);
 }
 
 void DualScreen_DrawMapDeviceStatus(void) {
@@ -3743,7 +3745,7 @@ void DualScreen_DrawMapDeviceStatus(void) {
     }
     const DualScreenDeviceStatus* status = DualScreen_GetDeviceStatus();
     const s32 margin = 12;
-    const s32 y = DUAL_HUD_HEIGHT - margin - 8;
+    const s32 y = DualScreen_HudHeight() - margin - 8;
     char clockText[6];
     char batteryText[12];
     s32 textX;
@@ -3758,7 +3760,7 @@ void DualScreen_DrawMapDeviceStatus(void) {
     }
 
     snprintf(batteryText, sizeof(batteryText), "%d PCT", status->batteryPercent);
-    textX = DUAL_HUD_WIDTH - margin - Graphics_GetSmallTextWidth(batteryText);
+    textX = DualScreen_HudWidth() - margin - Graphics_GetSmallTextWidth(batteryText);
     HUD_DeviceBatteryGauge_Draw(status, textX - 37.0f, y);
     RCP_SetupDL(&gMasterDisp, SETUPDL_83_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 0, 255);
@@ -3767,7 +3769,7 @@ void DualScreen_DrawMapDeviceStatus(void) {
     if (status->batteryState == DUAL_BATTERY_CHARGING || status->batteryState == DUAL_BATTERY_FULL) {
         char* chargeText = status->batteryState == DUAL_BATTERY_CHARGING ? "CHG" : "FULL";
         gDPSetPrimColor(gMasterDisp++, 0, 0, 110, 255, 150, 255);
-        Graphics_DisplaySmallText(DUAL_HUD_WIDTH - margin - Graphics_GetSmallTextWidth(chargeText), y - 11,
+        Graphics_DisplaySmallText(DualScreen_HudWidth() - margin - Graphics_GetSmallTextWidth(chargeText), y - 11,
                                   1.0f, 1.0f, chargeText);
     }
 }
@@ -3775,21 +3777,23 @@ void DualScreen_DrawMapDeviceStatus(void) {
 // Use the game's message-window texture and font to group the original
 // instruments in three columns, with the extended shield able to grow rightward.
 static void HUD_InstrumentPanel_Draw(void) {
+    const s32 rightOffset = DualScreen_ExtraWidth();
+    const s32 centerOffset = DualScreen_CenterOffsetX();
     RCP_SetupDL(&gMasterDisp, SETUPDL_78_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 44, 65, 140, 120);
-    HUD_MsgWindowBg_Draw(10.0f, 7.0f, 290.0f / 24.0f, 69.0f / 17.0f);
+    HUD_MsgWindowBg_Draw(10.0f, 7.0f, (290.0f + rightOffset) / 24.0f, 69.0f / 17.0f);
     RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 190, 215, 255, 255);
     Graphics_DisplaySmallText(20, 10, 1.0f, 1.0f, "SHIELD");
     if (gLevelMode != LEVELMODE_TURRET) {
         Graphics_DisplaySmallText(20, 43, 1.0f, 1.0f, "BOOST");
-        Graphics_DisplaySmallText(233, 43, 1.0f, 1.0f, "BOMBS");
+        Graphics_DisplaySmallText(233 + rightOffset, 43, 1.0f, 1.0f, "BOMBS");
     }
     if (gCurrentLevel != LEVEL_TRAINING) {
-        Graphics_DisplaySmallText(233, 10, 1.0f, 1.0f, "LIVES");
+        Graphics_DisplaySmallText(233 + rightOffset, 10, 1.0f, 1.0f, "LIVES");
     }
-    Graphics_DisplaySmallText(140, 10, 1.0f, 1.0f, "HITS");
-    Graphics_DisplaySmallText(140, 43, 1.0f, 1.0f, "RINGS");
+    Graphics_DisplaySmallText(140 + centerOffset, 10, 1.0f, 1.0f, "HITS");
+    Graphics_DisplaySmallText(140 + centerOffset, 43, 1.0f, 1.0f, "RINGS");
 }
 
 void HUD_SinglePlayer(void) {
@@ -3812,7 +3816,7 @@ void HUD_SinglePlayer(void) {
             }
         }
         CALL_CANCELLABLE_EVENT(DrawBombCounterHUDEvent) {
-            HUD_BombCounter_Draw(DualScreen_IsDrawingHud() ? 233.0f : 250.0f,
+            HUD_BombCounter_Draw(DualScreen_IsDrawingHud() ? 233.0f + DualScreen_ExtraWidth() : 250.0f,
                                  DualScreen_IsDrawingHud() ? 54.0f : 38.0f);
         }
     }
@@ -3823,12 +3827,12 @@ void HUD_SinglePlayer(void) {
 
     if (D_hud_80161708 != 0) {
         CALL_CANCELLABLE_EVENT(DrawGoldRingsHUDEvent) {
-            HUD_Shield_GoldRings_Score(DualScreen_IsDrawingHud() ? 141.0f : 24.0f,
+            HUD_Shield_GoldRings_Score(DualScreen_IsDrawingHud() ? 141.0f + DualScreen_CenterOffsetX() : 24.0f,
                                        DualScreen_IsDrawingHud() ? 15.0f : 30.0f);
         }
         CALL_CANCELLABLE_EVENT(DrawLivesCounterHUDEvent) {
             if (gCurrentLevel != LEVEL_TRAINING) {
-                HUD_LivesCount2_Draw(DualScreen_IsDrawingHud() ? 232.0f : 248.0f,
+                HUD_LivesCount2_Draw(DualScreen_IsDrawingHud() ? 232.0f + DualScreen_ExtraWidth() : 248.0f,
                                      DualScreen_IsDrawingHud() ? 14.0f : 11.0f, gLifeCount[gPlayerNum]);
             }
         }

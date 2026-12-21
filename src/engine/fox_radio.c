@@ -154,13 +154,15 @@ void Radio_CalculatePositions(){
 
         case GSTATE_PLAY:
             if (DualScreen_IsDrawingHud()) {
-                gRadioPrintPosY = DUAL_RADIO_PORTRAIT_Y + 3;
-                gRadioPrintPosX = DUAL_RADIO_BOX_X + 6;
-                gRadioTextBoxPosX = DUAL_RADIO_BOX_X;
-                gRadioTextBoxPosY = DUAL_RADIO_PORTRAIT_Y;
+                const s32 xOffset = DualScreen_CenterOffsetX();
+                const s32 yOffset = DualScreen_RadioOffsetY();
+                gRadioPrintPosY = DUAL_RADIO_PORTRAIT_Y + 3 + yOffset;
+                gRadioPrintPosX = DUAL_RADIO_BOX_X + 6 + xOffset;
+                gRadioTextBoxPosX = DUAL_RADIO_BOX_X + xOffset;
+                gRadioTextBoxPosY = DUAL_RADIO_PORTRAIT_Y + yOffset;
                 gRadioTextBoxScaleX = 4.53f * DualScreen_UIScale();
-                gRadioPortraitPosX = DUAL_RADIO_PORTRAIT_X;
-                gRadioPortraitPosY = DUAL_RADIO_PORTRAIT_Y;
+                gRadioPortraitPosX = DUAL_RADIO_PORTRAIT_X + xOffset;
+                gRadioPortraitPosY = DUAL_RADIO_PORTRAIT_Y + yOffset;
             } else {
                 gRadioPrintPosY = 180;
                 gRadioPrintPosX = OTRGetRectDimensionFromLeftEdgeOverride(79.0f);
@@ -714,8 +716,8 @@ void Radio_Draw(void) {
     if (((gRadioState > 0) && (gRadioState != 100)) && !gHideRadio) {
         Radio_CalculatePositions();
         // Compensate for the transparent left cap of the original shield texture.
-        f32 teamX = DualScreen_IsDrawingHud() ? DUAL_RADIO_PORTRAIT_X - 5.0f : 22.0f;
-        f32 teamY = DualScreen_IsDrawingHud() ? DUAL_RADIO_TEAM_Y : 165.0f;
+        f32 teamX = DualScreen_IsDrawingHud() ? DUAL_RADIO_PORTRAIT_X - 5.0f + DualScreen_CenterOffsetX() : 22.0f;
+        f32 teamY = DualScreen_IsDrawingHud() ? DUAL_RADIO_TEAM_Y + DualScreen_RadioOffsetY() : 165.0f;
         f32 layoutScale = DualScreen_UIScale();
         func_radio_800BAAE8();
         func_radio_800BB388();

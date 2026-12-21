@@ -552,7 +552,9 @@ void GameEngine::ProcessGfxCommands(Gfx* commands) {
 
     while (time + original_fps <= next_original_frame) {
         time += original_fps;
-        if (time != next_original_frame) {
+        // The HUD uses the new framebuffer geometry immediately. Replay the
+        // current matrices until both recorded frames use the same layout.
+        if (time != next_original_frame && !DualScreen_LayoutChanged()) {
             mtx_replacements.push_back(FrameInterpolation_Interpolate((float) time / next_original_frame));
         } else {
             mtx_replacements.emplace_back();

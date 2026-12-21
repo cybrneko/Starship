@@ -267,8 +267,8 @@ void Background_DrawStarfield(void) {
         // The lower panel has the same physical height as the upper panel.
         // Continue the original coordinate field below the upper view,
         // keeping the star size and movement consistent across the seam.
-        f32 scale = bottomMap ? DUAL_HUD_HEIGHT / renderMaskHeight : 1.0f;
-        float renderMaskWidth = bottomMap ? DUAL_HUD_WIDTH / scale :
+        f32 scale = bottomMap ? DualScreen_HudHeight() / renderMaskHeight : 1.0f;
+        float renderMaskWidth = bottomMap ? DualScreen_HudWidth() / scale :
                                             originalWidth * (GameEngine_GetAspectRatio() / originalAspect);
         float marginX = (currentScreenWidth - renderMaskWidth) / 2;
         float renderTop = bottomMap ? renderMaskHeight * 2 : renderMaskHeight;
@@ -320,7 +320,7 @@ void Background_DrawStarfield(void) {
                 // Translate to (vx, vy) in ortho coordinates
                 Matrix_Push(&gGfxMatrix);
                 if (bottomMap) {
-                    Matrix_Translate(gGfxMatrix, (vx - currentScreenWidth / 2.0f) * scale + DUAL_MAP_X_OFFSET,
+                    Matrix_Translate(gGfxMatrix, (vx - currentScreenWidth / 2.0f) * scale + DualScreen_MapOffsetX(),
                                      SCREEN_HEIGHT / 2.0f - (vy - renderTop) * scale, 0.0f, MTXF_NEW);
                     Matrix_Scale(gGfxMatrix, scale, scale, 1.0f, MTXF_APPLY);
                 } else {

@@ -99,10 +99,12 @@ void Lib_InitPerspective(Gfx** dList) {
 }
 
 void Lib_InitOrtho(Gfx** dList) {
+    const bool hud = DualScreen_IsDrawingHud();
     FrameInterpolation_RecordOpenChild("ortho", 0);
     FrameInterpolation_RecordMarker(__FILE__, __LINE__);
-    f32 bottom = DualScreen_IsDrawingHud() ? SCREEN_HEIGHT / 2.0f - DUAL_HUD_HEIGHT : -SCREEN_HEIGHT / 2.0f;
-    guOrtho(gGfxMtx, -SCREEN_WIDTH / 2, SCREEN_WIDTH / 2, bottom, SCREEN_HEIGHT / 2, gProjectNear,
+    f32 bottom = hud ? SCREEN_HEIGHT / 2.0f - DualScreen_HudHeight() : -SCREEN_HEIGHT / 2.0f;
+    f32 right = SCREEN_WIDTH / 2.0f + (hud ? DualScreen_ExtraWidth() : 0);
+    guOrtho(gGfxMtx, -SCREEN_WIDTH / 2, right, bottom, SCREEN_HEIGHT / 2, gProjectNear,
             gProjectFar, 1.0f);
     gSPMatrix((*dList)++, gGfxMtx++, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_PROJECTION);
     guLookAt(gGfxMtx, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -12800.0f, 0.0f, 1.0f, 0.0f);

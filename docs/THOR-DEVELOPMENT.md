@@ -13,7 +13,7 @@ natively on Artemis, an x86_64 NixOS workstation.
 | [HarbourMasters/Starship v2.0.0](https://github.com/HarbourMasters/Starship/tree/cb19785b51698185a688e17ba1a34c7889195bdb) | `cb19785b51698185a688e17ba1a34c7889195bdb` |
 | [Pinned libultraship](https://github.com/Kenix3/libultraship/tree/45c4f8d6c19c6176f5e0918917c655ea09ecc212) | `45c4f8d6c19c6176f5e0918917c655ea09ecc212` |
 | [Pinned Torch](https://github.com/HarbourMasters/Torch/tree/f75facb20883570ed091e8ae733ec0539f606e57) | `f75facb20883570ed091e8ae733ec0539f606e57` |
-| Local libultraship revision | `5c14dc10c41e4ee099be3e0ef9032d8a9f51f488` (auxiliary SDL window input isolation, based on `558982e0df259839f380c42cf53b0bba624cd707` and async readback revision `a4b6c4bb1f626bdf7f834491041e495954e3b196`) |
+| Local libultraship revision | `10919ea54f03f21991fc1199c3d9d5b6c08a9a24` (fixed-framebuffer resizing, based on auxiliary SDL window input isolation revision `5c14dc10c41e4ee099be3e0ef9032d8a9f51f488`) |
 | [Shipwright Android Dual Screen](https://github.com/chilhaps/Shipwright-Android-Dual-Screen/tree/33185ad59e011959aa6a6fbcf4a854f123b7e4a3) | `33185ad59e011959aa6a6fbcf4a854f123b7e4a3` |
 | [Shipwright Android Dual Screen Bleeding Edge](https://github.com/Dizax-git/Shipwright-Android-Dual-Screen-Bleeding-Edge/tree/d76f5aad2b746fe2c633bfbd8180290dafa6e612) | `d76f5aad2b746fe2c633bfbd8180290dafa6e612` |
 | [Armada](https://github.com/armada-os/armada/tree/f5af3abd9e3bbc595cce8db777bbd0d9958ab895) | `f5af3abd9e3bbc595cce8db777bbd0d9958ab895` |
@@ -134,12 +134,16 @@ on a fresh configuration and is saved in `starship.cfg.json`. Turning it off res
 gameplay HUD, map layout and camera, prologue, and single-screen menus,
 and closes Starship's private secondary Wayland surface so Armada's
 existing lower-screen client can become visible again. Campaign
-checkpoints remain available in either mode. Turn the option back on to
+checkpoints remain available in either mode when enabled under
+**Settings → Campaign Checkpoints Enabled**. Turn the option back on to
 reopen the secondary surface during the same game session. A launch with
 `STARSHIP_DUAL=0` forces the feature off. The optional **Clock and Battery**
 checkbox controls the device readout on the gameplay and map panels,
 including during pause. Its saved preference is retained while dual-screen
-mode is disabled.
+mode is disabled. **Dynamic Bottom Screen Layout** is an independent
+opt-in graphics checkbox, disabled by default, which adapts the lower
+panel to its surface's aspect ratio. It uses the same 310x270 logical
+canvas as static mode on the Thor's 1240x1080 screen.
 
 ### Desktop Linux x86_64
 
@@ -181,11 +185,36 @@ desktop the game opens a separate, resizable **Starship instruments**
 window, selecting a display other than the primary game's display when
 possible. The desktop compositor retains control of placement. Move or
 maximize the instruments window using the window manager, or press F11
-with that window focused to toggle its fullscreen mode. The original
-310x270 logical instrument panel is rendered at 620x540 and scaled
-proportionally into the entire available window, centered with black
-margins as needed. The Thor continues using its existing exact 2x scale
-to 1240x1080. On a single-monitor desktop the primary game must be
+with that window focused to toggle its fullscreen mode. Static mode
+renders the original 310x270 logical instrument panel at 620x540 and
+scales it proportionally into the available window, centered with black
+margins as needed. The Thor continues using its exact 2x scale
+to 1240x1080.
+
+Enable **Dynamic Bottom Screen Layout** in F1 → Graphics to expand the
+logical canvas horizontally or vertically according to the secondary
+surface's aspect ratio, keeping the same instrument and font sizes in
+logical coordinates. For example a 16:9 surface renders a 480x270
+logical panel at 960x540. The gauges and counters are anchored to the
+left, center and right of the top panel, the radio and radar remain
+centered, and contextual indicators and device status adjust to the
+available space. The map's top statistics keep their respective
+alignment, the campaign strip stays centered in both axes, and the
+clock and battery stay in the bottom corners. The starfield and idle
+emblem use the same expanded canvas. The maximum logical dimension is
+960, with aspect-fit margins for more extreme aspect ratios.
+
+Resizes are debounced for 150 ms. The renderer cancels an outstanding
+asynchronous readback before resizing the existing framebuffer and
+its viewports at an original game-update boundary. On that update it
+replays the current matrices for interpolated frames to avoid
+interpolating across incompatible layouts. The rendering cadence
+and original simulation rate are preserved. When paused, the last
+complete gameplay panel is scaled to fit a resized window until play
+resumes, so the original radar and dialogue remain visible. The clock
+and battery continue updating during pause.
+
+On a single-monitor desktop the primary game must be
 windowed to open the separate HUD safely. Closing the instruments
 window disables dual-screen mode and restores the original HUD; the
 game and campaign remain active.
@@ -373,6 +402,17 @@ Wayland session using the same approach as the prior Divisi project.
 
 ## Campaign checkpoint behavior
 
+In F1 → Settings, **Campaign Checkpoints Enabled** defaults to checked.
+Unchecking it returns Main Game to the original new-campaign flow,
+hides the continuation menu and disables the Z continuation shortcut.
+The existing checkpoint file is preserved while the option is off,
+including during new campaigns, mission boundaries, game over and
+campaign completion. Re-enabling the checkbox makes the preserved
+checkpoint available from Main Game again. If re-enabled during an
+active run, that run can replace the checkpoint at its next safe save
+boundary. Campaign saving and dual-screen functionality can be toggled
+independently for a stock single-screen campaign experience.
+
 `campaign-checkpoint.json` is a separate version-2 JSON file in the
 existing Starship user directory (`SHIP_HOME` when set, otherwise the
 upstream app-directory behavior). Version-1 mission-start checkpoints
@@ -399,7 +439,8 @@ Quitting in flight restores the confirmed mission start on the map,
 including lives,
 laser upgrades, bombs and rings as they existed at entry; ordinary
 mid-stage checkpoints and lost-life progress remain the live game's
-responsibility. Game over or campaign completion clears the active slot.
+responsibility. Game over or campaign completion clears the active
+slot when checkpointing is enabled and the current campaign owns it.
 
 The file contains the mission index and level, the route, mission hit
 counts and medals, team status and saved shield values, retry shield
@@ -699,6 +740,48 @@ the original direct Venom transition. A Z shortcut is also available.
   Ariadne subsequently went offline before the final literal UI label
   and desktop hidden-window checks could be synced and rebuilt there.
   Those final source changes compiled and ran successfully on Artemis.
+
+- Campaign checkpoint and dynamic layout options compiled in the native
+  x86_64 Release build on Artemis. The new settings were exercised in
+  an isolated X11 session with private copies of the configuration,
+  EEPROM file and campaign checkpoint. A synthetic but valid Sector Y
+  checkpoint with 123 cumulative hits was available by default.
+  Turning checkpoints off with the continuation menu open dismissed
+  it, disabled the Z shortcut and entered the stock Corneria narration,
+  map and briefing. Both the test checkpoint and EEPROM files retained
+  their exact SHA-256 hashes after the disabled run and clean exit.
+  The checkbox remained unchecked on relaunch. Re-enabling it exposed
+  Continue Campaign and restored the Sector Y route and 123 hits.
+  An enabled Katina fixture then saved at the normal course-confirmation
+  boundary.
+- With the adaptive layout off by default, X11 retained the original
+  centered panel with side margins on a 16:9 window. Enabling it
+  produced a 480x270 logical canvas at 1280x720 and 1600x900, and
+  310x516 at 600x1000. Captures verified Corneria's shield, boost,
+  rings, counters and Peppy dialogue, plus Katina's original live
+  all-range radar and radio in wide and portrait windows. The map
+  displayed restored Corneria, Sector Y and Katina planet models,
+  paths, hits and device status at their expected anchors. Resizing
+  during pause preserved the whole panel and clock, then adapted
+  the layout on resume. Returning to 1240x1080 produced the same
+  310x270 canvas and 620x540 framebuffer as static mode. Closing
+  the dynamic instruments window during Katina restored the original
+  primary HUD and radar with the campaign still running.
+- The final rebuild exercised repeated X11 resizes at 60 FPS
+  interpolation and 4x MSAA, including 1333x777, 520x1040, 1280x720
+  and 1240x1080. The restored map rendered correctly following
+  resizing and exited normally. A private headless Weston desktop
+  session showed 60 primary and 30 secondary surface commits per
+  second. A second independent Weston compositor with the
+  `gamescope-secondary` socket and 1240x1080 output exercised
+  automatic Armada presenter selection. Dynamic mode produced a
+  620x540 source framebuffer, exactly matching static Thor mode,
+  and the secondary surface committed at 30 FPS. Terminating that
+  private secondary compositor logged the expected HUD fallback;
+  the primary compositor continued at 60 FPS and the game exited
+  normally. These were local x86 tests using isolated display
+  sessions. The new changes have yet to be compiled and visually
+  verified on Ariadne, which the user took with them during development.
 
 ## Remaining hardware verification
 

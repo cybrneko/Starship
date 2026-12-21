@@ -2023,7 +2023,7 @@ static bool Map_BeginLowerStarfield(void) {
 }
 
 static void Map_EndLowerCutscene(void) {
-    Graphics_FillRectangle(&gMasterDisp, 0, 0, DUAL_HUD_WIDTH, DUAL_HUD_HEIGHT,
+    Graphics_FillRectangle(&gMasterDisp, 0, 0, DualScreen_HudWidth(), DualScreen_HudHeight(),
                            gFillScreenRed, gFillScreenGreen, gFillScreenBlue, gFillScreenAlpha);
     DualScreen_End(&gMasterDisp);
 }
@@ -5720,7 +5720,8 @@ void Map_801A9DE8(void) {
     }
 
     if ((gGameFrameCount & mask) != 0) {
-        Map_RemainingLives_Draw(254 + (DualScreen_IsDrawingHud() ? DUAL_MAP_X_OFFSET : 0), 16, gLifeCount[gPlayerNum]);
+        s32 offset = DualScreen_IsDrawingHud() ? DualScreen_MapOffsetX() + DualScreen_CenterOffsetX() : 0;
+        Map_RemainingLives_Draw(254 + offset, 16, gLifeCount[gPlayerNum]);
     }
 
     if ((gLastGameState == GSTATE_PLAY) || (gLastGameState == GSTATE_GAME_OVER)) {
@@ -5733,15 +5734,17 @@ void Map_801A9DE8(void) {
 }
 
 void Map_TotalHits_Draw(void) {
-    s32 xOffset = DualScreen_IsDrawingHud() ? DUAL_MAP_X_OFFSET : 0;
+    const bool hud = DualScreen_IsDrawingHud();
+    const s32 xOffset = hud ? (DUAL_HUD_WIDTH - 320) / 2 : 0;
+    const s32 centerOffset = hud ? DualScreen_MapOffsetX() : 0;
     RCP_SetupDL(&gMasterDisp, SETUPDL_83_OPTIONAL);
 
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 0, 255);
 
     Graphics_DisplaySmallText(24 + xOffset, 14, 1.0f, 1.0f, "TOTAL HITS");
     Graphics_DisplaySmallNumber(71 + xOffset - (HUD_CountDigits(gTotalHits) * 8), 24, gTotalHits);
-    Graphics_DisplaySmallText(143 + xOffset, 14, 1.0f, 1.0f, "TOP");
-    Graphics_DisplaySmallNumber(167 + xOffset - (HUD_CountDigits(D_menu_801CD83C) * 8), 24, D_menu_801CD83C);
+    Graphics_DisplaySmallText(143 + centerOffset, 14, 1.0f, 1.0f, "TOP");
+    Graphics_DisplaySmallNumber(167 + centerOffset - (HUD_CountDigits(D_menu_801CD83C) * 8), 24, D_menu_801CD83C);
 }
 
 void Map_801A9FD4(bool arg0) {
@@ -5750,8 +5753,8 @@ void Map_801A9FD4(bool arg0) {
     f32 var_fs0, var_fs1;
     s32 pad[2];
     f32 temp = 16.0f;
-    f32 xOffset = DualScreen_IsDrawingHud() ? DUAL_MAP_X_OFFSET : 0.0f;
-    f32 yOffset = DualScreen_IsDrawingHud() ? DUAL_MAP_ROUTE_Y_OFFSET : 0.0f;
+    f32 xOffset = DualScreen_IsDrawingHud() ? DualScreen_MapOffsetX() : 0.0f;
+    f32 yOffset = DualScreen_IsDrawingHud() ? DualScreen_MapRouteOffsetY() : 0.0f;
 
     if (arg0) {
         curMission = gMissionNumber;
@@ -5799,8 +5802,8 @@ void Map_PathLineBox_Draw(s32 curMission) {
     s32 g;
     s32 b;
     s32 pathId;
-    f32 y = 182.0f + (DualScreen_IsDrawingHud() ? DUAL_MAP_ROUTE_Y_OFFSET : 0.0f);
-    f32 xStart = DualScreen_IsDrawingHud() ? DUAL_MAP_X_OFFSET : 0.0f;
+    f32 y = 182.0f + (DualScreen_IsDrawingHud() ? DualScreen_MapRouteOffsetY() : 0.0f);
+    f32 xStart = DualScreen_IsDrawingHud() ? DualScreen_MapOffsetX() : 0.0f;
     f32 x2 = 16.0f;
     PlanetId* ptr = &gMissionPlanet[0];
 

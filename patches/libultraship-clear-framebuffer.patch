@@ -148,7 +148,7 @@ index 7eed432d..3057706b 100644
 +        // Keep the deadline through brief overruns so subsequent interpolated
 +        // frames can catch up. Rebase after a longer stall, such as loading.
 diff --git a/src/graphic/Fast3D/interpreter.cpp b/src/graphic/Fast3D/interpreter.cpp
-index 607909ec..6ae2eb43 100644
+index 607909ec..23468270 100644
 --- a/src/graphic/Fast3D/interpreter.cpp
 +++ b/src/graphic/Fast3D/interpreter.cpp
 @@ -1810 +1810 @@ void Interpreter::AdjustVIewportOrScissor(XYWidthHeight* area) {
@@ -162,7 +162,7 @@ index 607909ec..6ae2eb43 100644
 +            if (fb.second.fixed_scale) {
 +                continue;
 +            }
-@@ -4393,0 +4400,7 @@ int Interpreter::CreateFrameBuffer(uint32_t width, uint32_t height, uint32_t nat
+@@ -4393,0 +4400,22 @@ int Interpreter::CreateFrameBuffer(uint32_t width, uint32_t height, uint32_t nat
 +int Interpreter::CreateFixedFrameBuffer(uint32_t width, uint32_t height, uint32_t pixel_width, uint32_t pixel_height) {
 +    int fb = mRapi->CreateFramebuffer();
 +    mRapi->UpdateFramebufferParameters(fb, pixel_width, pixel_height, 1, true, true, true, true);
@@ -170,11 +170,27 @@ index 607909ec..6ae2eb43 100644
 +    return fb;
 +}
 +
++bool Interpreter::ResizeFixedFrameBuffer(int fb, uint32_t width, uint32_t height, uint32_t pixel_width,
++                                        uint32_t pixel_height) {
++    auto info = mFrameBuffers.find(fb);
++    if (info == mFrameBuffers.end() || !info->second.fixed_scale || !width || !height || !pixel_width || !pixel_height) {
++        return false;
++    }
++    Flush();
++    mRapi->UpdateFramebufferParameters(fb, pixel_width, pixel_height, 1, true, true, true, true);
++    info->second = { width, height, pixel_width, pixel_height, width, height, false, true };
++    mRapi->StartDrawToFramebuffer(mRendersToFb ? mGameFb : 0, 0);
++    mRdp->textures_changed[0] = true;
++    mRdp->textures_changed[1] = true;
++    return true;
++}
++
 diff --git a/src/graphic/Fast3D/interpreter.h b/src/graphic/Fast3D/interpreter.h
-index 950b25d1..d290faf9 100644
+index 950b25d1..b49964b9 100644
 --- a/src/graphic/Fast3D/interpreter.h
 +++ b/src/graphic/Fast3D/interpreter.h
 @@ -348,0 +349 @@ struct FBInfo {
 +    bool fixed_scale = false;               // Keep separate logical and pixel dimensions
-@@ -375,0 +377 @@ class Interpreter {
+@@ -375,0 +377,2 @@ class Interpreter {
 +    int CreateFixedFrameBuffer(uint32_t width, uint32_t height, uint32_t pixel_width, uint32_t pixel_height);
++    bool ResizeFixedFrameBuffer(int fb, uint32_t width, uint32_t height, uint32_t pixel_width, uint32_t pixel_height);

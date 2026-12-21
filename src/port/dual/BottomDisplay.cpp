@@ -25,6 +25,7 @@ class ArmadaBottomDisplay final : public BottomDisplay {
     void Poll() override;
     bool Ready() const override;
     bool CanPresent() const override;
+    std::pair<int, int> Size() const override;
     void Present(const uint8_t* pixels, int width, int height) override;
 
   private:
@@ -305,6 +306,9 @@ void ArmadaBottomDisplay::Poll() {
 }
 bool ArmadaBottomDisplay::Ready() const { return connection && connection->presented; }
 bool ArmadaBottomDisplay::CanPresent() const { return Ready() && connection->Available(); }
+std::pair<int, int> ArmadaBottomDisplay::Size() const {
+    return connection ? std::pair{connection->width, connection->height} : std::pair{0, 0};
+}
 void ArmadaBottomDisplay::Present(const uint8_t* pixels, int width, int height) {
     if (connection) connection->Present(pixels, width, height);
 }

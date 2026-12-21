@@ -7,7 +7,9 @@
 #include "DualScreen.h"
 #include "BottomDisplay.h"
 
-#include <array>
+#include <algorithm>
+#include <cmath>
+#include <vector>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -19,12 +21,19 @@
 extern "C" void Game_InitViewport(Gfx** displayList, uint8_t cameraCount, uint8_t cameraIndex);
 
 namespace {
-constexpr int HudWidth = DUAL_HUD_WIDTH;
-constexpr int HudHeight = DUAL_HUD_HEIGHT;
+struct HudSize {
+    int width;
+    int height;
+    bool operator==(const HudSize&) const = default;
+};
+constexpr HudSize baseSize{DUAL_HUD_WIDTH, DUAL_HUD_HEIGHT};
+HudSize hudSize = baseSize;
+HudSize requestedSize = baseSize;
+std::chrono::steady_clock::time_point resizeSince;
 // Render at twice the logical resolution. The 1.5x HUD assets get three
 // render pixels per texel, and the Thor panel has a further exact 2x scale.
-constexpr int HudPixelWidth = HudWidth * 2;
-constexpr int HudPixelHeight = HudHeight * 2;
+int hudPixelWidth = DUAL_HUD_WIDTH * 2;
+int hudPixelHeight = DUAL_HUD_HEIGHT * 2;
 // Game-side anchor helpers retain the original 320x240 coordinate system.
 constexpr float HudAspect = 4.0f / 3.0f;
 std::unique_ptr<BottomDisplay> bottom;
@@ -33,6 +42,7 @@ bool initialized = false;
 bool enabledForFrame = false;
 bool armadaPresentation = false;
 bool wasAvailable = false;
+bool layoutChanged = false;
 bool deviceStatusEnabled = true;
 bool drawingHud = false;
 bool hudUsed = false;
@@ -42,8 +52,8 @@ DualScreenIdleMode idleUsed = DUAL_IDLE_NONE;
 DualScreenIdleMode idlePresented = DUAL_IDLE_NONE;
 bool hudPaused = false;
 float savedAspect = HudAspect;
-std::array<uint8_t, HudPixelWidth * HudPixelHeight * 4> pixels;
-std::array<uint8_t, HudPixelWidth * HudPixelHeight * 4> readbackPixels;
+std::vector<uint8_t> pixels(size_t(hudPixelWidth) * hudPixelHeight * 4);
+std::vector<uint8_t> readbackPixels(pixels.size());
 struct PendingHudCapture {
     bool active = false;
     bool paused = false;
@@ -57,21 +67,86 @@ std::chrono::steady_clock::time_point nextDevicePoll;
 DualScreenDeviceStatus deviceStatus = { "--:--", -1, DUAL_BATTERY_NORMAL };
 uint64_t deviceStatusRevision = 0;
 uint64_t presentedDeviceStatusRevision = 0;
-// Texture rectangles use the entire framebuffer directly. The radar models
-// use a bottom-aligned 320x240 viewport so their marks can reach the lower edge.
-Vp perspectiveViewport = { { { 640, 480, G_MAXZ / 2, 0 }, { 640, (HudHeight - 120) * 4, G_MAXZ / 2, 0 } } };
-Vp radarViewport = { { { 640, 480, G_MAXZ / 2, 0 }, { 640, (HudHeight - 120 - DUAL_RADAR_VIEWPORT_OFFSET) * 4, G_MAXZ / 2, 0 } } };
-Vp orthoViewport = { { { 640, HudHeight * 2, G_MAXZ / 2, 0 }, { 640, HudHeight * 2, G_MAXZ / 2, 0 } } };
-// Keep the original map projection while translating its 3D icons by the
-// same amount as their surrounding texture rectangles and labels.
-Vp mapViewport = { { { 640, 480, G_MAXZ / 2, 0 },
-                    { (160 + DUAL_MAP_X_OFFSET) * 4, (HudHeight - 120) * 4, G_MAXZ / 2, 0 } } };
-Vp mapRouteViewport = { { { 640, 480, G_MAXZ / 2, 0 },
-                         { (160 + DUAL_MAP_X_OFFSET) * 4, (HudHeight - 120 - DUAL_MAP_ROUTE_Y_OFFSET) * 4, G_MAXZ / 2, 0 } } };
-// The original prologue Arwing sits below the screen center, behind the
-// narration. Move its viewport upward while retaining its original projection.
-Vp prologueViewport = { { { 640, 480, G_MAXZ / 2, 0 },
-                         { (160 + DUAL_MAP_X_OFFSET) * 4, (HudHeight - 120 + 5) * 4, G_MAXZ / 2, 0 } } };
+// Texture rectangles cover the whole canvas. Models retain their original
+// projection; their viewports translate with the surrounding 2D instruments.
+Vp perspectiveViewport = { { { 640, 480, G_MAXZ / 2, 0 }, { 640, 0, G_MAXZ / 2, 0 } } };
+Vp radarViewport = perspectiveViewport;
+Vp orthoViewport = perspectiveViewport;
+Vp mapViewport = perspectiveViewport;
+Vp mapRouteViewport = perspectiveViewport;
+Vp prologueViewport = perspectiveViewport;
+
+void UpdateViewports() {
+    const int perspectiveY = (hudSize.height - 120) * 4;
+    perspectiveViewport.vp.vtrans[1] = perspectiveY;
+    radarViewport.vp.vtrans[0] = (160 + DualScreen_CenterOffsetX()) * 4;
+    radarViewport.vp.vtrans[1] = perspectiveY - (DUAL_RADAR_VIEWPORT_OFFSET + DualScreen_RadarOffsetY()) * 4;
+    orthoViewport.vp.vscale[0] = orthoViewport.vp.vtrans[0] = (320 + DualScreen_ExtraWidth()) * 2;
+    orthoViewport.vp.vscale[1] = orthoViewport.vp.vtrans[1] = hudSize.height * 2;
+    mapViewport.vp.vtrans[0] = mapRouteViewport.vp.vtrans[0] = prologueViewport.vp.vtrans[0] =
+        (160 + DualScreen_MapOffsetX()) * 4;
+    mapViewport.vp.vtrans[1] = perspectiveY;
+    mapRouteViewport.vp.vtrans[1] = perspectiveY - DualScreen_MapRouteOffsetY() * 4;
+    prologueViewport.vp.vtrans[1] = perspectiveY + (5 - DualScreen_ExtraHeight() / 2) * 4;
+}
+
+HudSize DesiredLayout(bool dynamic) {
+    if (!dynamic) return baseSize;
+    const auto [width, height] = bottom->Size();
+    if (width <= 0 || height <= 0) return hudSize;
+
+    // Expand one axis instead of stretching assets. Even logical dimensions
+    // keep the Fast3D coordinate conversion at exactly two pixels per unit.
+    // Cap extreme ratios to respect the display-list coordinate range and
+    // bound readback cost; the presenter aspect-fits any remaining space.
+    constexpr int maxDimension = 960;
+    const double aspect = double(width) / height;
+    if (aspect >= double(baseSize.width) / baseSize.height) {
+        const int expanded = int(std::lround(std::min(baseSize.height * aspect, double(maxDimension)) / 2)) * 2;
+        return { std::max(baseSize.width, expanded), baseSize.height };
+    }
+    const int expanded = int(std::lround(std::min(baseSize.width / aspect, double(maxDimension)) / 2)) * 2;
+    return { baseSize.width, std::max(baseSize.height, expanded) };
+}
+
+void UpdateLayout() {
+    // While the pause menu is open, the original radar is not drawn. Keep
+    // the last complete frame and apply the new layout after unpausing.
+    if (hudPaused && lastFrameHadHud) return;
+    const bool dynamic = CVarGetInteger(CVAR_DUAL_SCREEN_DYNAMIC_LAYOUT, 0) != 0;
+    const HudSize desired = DesiredLayout(dynamic);
+    const auto now = std::chrono::steady_clock::now();
+    if (requestedSize != desired) {
+        requestedSize = desired;
+        resizeSince = now;
+    }
+    if (hudSize == desired || (dynamic && now < resizeSince + std::chrono::milliseconds(150))) return;
+
+    const int pixelWidth = desired.width * 2;
+    const int pixelHeight = desired.height * 2;
+    if (framebuffer >= 0) {
+        auto* interpreter = GameEngine_GetInterpreter();
+        interpreter->GetCurrentRenderingAPI()->CancelFramebufferReadbackRGBA8();
+        pendingCapture = {};
+        if (!interpreter->ResizeFixedFrameBuffer(framebuffer, desired.width, desired.height, pixelWidth, pixelHeight)) {
+            fprintf(stderr, "Starship: could not resize secondary framebuffer, using the primary HUD\n");
+            bottom.reset();
+            return;
+        }
+    }
+    hudSize = desired;
+    hudPixelWidth = pixelWidth;
+    hudPixelHeight = pixelHeight;
+    pixels.resize(size_t(pixelWidth) * pixelHeight * 4);
+    readbackPixels.resize(pixels.size());
+    UpdateViewports();
+    lastFrameHadHud = false;
+    idlePresented = DUAL_IDLE_NONE;
+    nextPresentation = {};
+    layoutChanged = true;
+    fprintf(stderr, "Starship: HUD layout %dx%d (%dx%d framebuffer)\n",
+            hudSize.width, hudSize.height, hudPixelWidth, hudPixelHeight);
+}
 }
 
 bool DualScreen_LaunchAllows() {
@@ -90,6 +165,7 @@ extern "C" void DualScreen_NewFrame() {
     // Apply configuration changes only before building a new display list.
     // The current list may still be replayed for interpolated frames.
     enabledForFrame = DualScreen_LaunchAllows() && CVarGetInteger(CVAR_DUAL_SCREEN_ENABLED, 0);
+    layoutChanged = false;
     const bool showStatus = CVarGetInteger(CVAR_DUAL_SCREEN_DEVICE_STATUS, 1) != 0;
     if (deviceStatusEnabled != showStatus) {
         deviceStatusEnabled = showStatus;
@@ -99,22 +175,29 @@ extern "C" void DualScreen_NewFrame() {
     hudUsed = false;
     idleRequested = false;
     idleUsed = DUAL_IDLE_NONE;
-    hudPaused = false;
     if (enabledForFrame && bottom) {
         bottom->Poll();
         if (bottom->ClosedByUser()) {
             CVarSetInteger(CVAR_DUAL_SCREEN_ENABLED, 0);
             Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
             enabledForFrame = false;
+        } else if (bottom->Ready()) {
+            UpdateLayout();
         }
     }
+    hudPaused = false;
     const bool available = DualScreen_IsAvailable();
+    layoutChanged |= wasAvailable != available;
     if (wasAvailable && !available) {
         lastFrameHadHud = false;
         idlePresented = DUAL_IDLE_NONE;
         nextPresentation = {};
     }
     wasAvailable = available;
+}
+
+bool DualScreen_LayoutChanged() {
+    return layoutChanged;
 }
 
 extern "C" void DualScreen_SetPaused(int paused) {
@@ -136,6 +219,9 @@ extern "C" int DualScreen_IsDeviceStatusEnabled() {
 extern "C" float DualScreen_UIScale() {
     return drawingHud ? 1.5f : 1.0f;
 }
+
+extern "C" int DualScreen_HudWidth() { return hudSize.width; }
+extern "C" int DualScreen_HudHeight() { return hudSize.height; }
 
 extern "C" const DualScreenDeviceStatus* DualScreen_GetDeviceStatus() {
     const auto now = std::chrono::steady_clock::now();
@@ -212,7 +298,7 @@ extern "C" int DualScreen_Begin(Gfx** displayList) {
     if (!hudUsed) select->words.w0 |= 1;
     DualScreen_SetViewport(displayList, false);
     gDPPipeSync((*displayList)++);
-    gDPSetScissor((*displayList)++, G_SC_NON_INTERLACE, 0, 0, HudWidth, HudHeight);
+    gDPSetScissor((*displayList)++, G_SC_NON_INTERLACE, 0, 0, hudSize.width, hudSize.height);
     hudUsed = true;
     return true;
 }
@@ -264,7 +350,7 @@ void DualScreen_Present() {
         if (armadaPresentation) {
             bottom = BottomDisplay::CreateArmada();
         } else {
-            bottom = BottomDisplay::CreateDesktop(HudPixelWidth, HudPixelHeight);
+            bottom = BottomDisplay::CreateDesktop(baseSize.width * 2, baseSize.height * 2);
         }
         if (!bottom) {
             fprintf(stderr, "Starship: secondary display unavailable, using the primary HUD\n");
@@ -280,8 +366,9 @@ void DualScreen_Present() {
         return;
     }
     if (framebuffer < 0) {
-        framebuffer = interpreter->CreateFixedFrameBuffer(HudWidth, HudHeight, HudPixelWidth, HudPixelHeight);
-        fprintf(stderr, "Starship: HUD framebuffer created (%d, %dx%d)\n", framebuffer, HudPixelWidth, HudPixelHeight);
+        UpdateViewports();
+        framebuffer = interpreter->CreateFixedFrameBuffer(hudSize.width, hudSize.height, hudPixelWidth, hudPixelHeight);
+        fprintf(stderr, "Starship: HUD framebuffer created (%d, %dx%d)\n", framebuffer, hudPixelWidth, hudPixelHeight);
         const char* fullscreen = std::getenv("STARSHIP_DUAL_FULLSCREEN");
         auto window = Ship::Context::GetInstance()->GetWindow();
         if (armadaPresentation && (!fullscreen || std::strcmp(fullscreen, "0") != 0) && !window->IsFullscreen()) {
@@ -312,11 +399,11 @@ void DualScreen_Present() {
         if (hudUsed && idleUsed == pendingCapture.idle && matchingPause &&
             pendingCapture.statusRevision == deviceStatusRevision && bottom->CanPresent()) {
             if (pendingCapture.statusOnly) {
-                constexpr int left = DUAL_STATUS_LEFT * 2;
-                constexpr int top = DUAL_STATUS_TOP * 2;
-                for (int y = top; y < HudPixelHeight; y++) {
-                    const size_t offset = (size_t(y) * HudPixelWidth + left) * 4;
-                    std::memcpy(pixels.data() + offset, readbackPixels.data() + offset, (HudPixelWidth - left) * 4);
+                const int left = (DUAL_STATUS_LEFT + DualScreen_ExtraWidth()) * 2;
+                const int top = (DUAL_STATUS_TOP + DualScreen_ExtraHeight()) * 2;
+                for (int y = top; y < hudPixelHeight; y++) {
+                    const size_t offset = (size_t(y) * hudPixelWidth + left) * 4;
+                    std::memcpy(pixels.data() + offset, readbackPixels.data() + offset, (hudPixelWidth - left) * 4);
                 }
             } else {
                 std::memcpy(pixels.data(), readbackPixels.data(), pixels.size());
@@ -346,7 +433,7 @@ void DualScreen_Present() {
                 }
             }
             const auto submitStart = std::chrono::steady_clock::now();
-            bottom->Present(pixels.data(), HudPixelWidth, HudPixelHeight);
+            bottom->Present(pixels.data(), hudPixelWidth, hudPixelHeight);
             perfHudSubmitMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - submitStart).count();
             lastFrameHadHud = pendingCapture.idle == DUAL_IDLE_NONE;
             idlePresented = pendingCapture.idle;
@@ -362,7 +449,7 @@ void DualScreen_Present() {
     if (hudUsed && now >= nextPresentation) {
         // Offscreen OpenGL targets are inverted by Fast3D, so the first readback row is the top.
         const auto readStart = std::chrono::steady_clock::now();
-        if (!api->BeginFramebufferReadbackRGBA8(framebuffer, HudPixelWidth, HudPixelHeight)) {
+        if (!api->BeginFramebufferReadbackRGBA8(framebuffer, hudPixelWidth, hudPixelHeight)) {
             fprintf(stderr, "Starship: HUD readback could not start, using the primary HUD\n");
             api->CancelFramebufferReadbackRGBA8();
             bottom.reset();

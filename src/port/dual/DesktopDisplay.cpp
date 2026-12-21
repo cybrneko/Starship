@@ -77,14 +77,7 @@ class DesktopDisplay final : public BottomDisplay {
 #if SDL_VERSION_ATLEAST(2, 0, 18)
         SDL_RenderSetVSync(renderer, 0);
 #endif
-        texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
-        if (!texture || SDL_RenderSetLogicalSize(renderer, width, height) != 0) {
-            Fail("configure secondary renderer");
-            return;
-        }
-#if SDL_VERSION_ATLEAST(2, 0, 12)
-        SDL_SetTextureScaleMode(texture, SDL_ScaleModeNearest);
-#endif
+        if (!ConfigureTexture(width, height)) return;
         SDL_ShowWindow(window);
         if (primary) SDL_RaiseWindow(primary);
         fprintf(stderr, "Starship: desktop HUD window ready (monitor %d, %dx%d)\n", display, windowWidth, windowHeight);
@@ -120,13 +113,18 @@ class DesktopDisplay final : public BottomDisplay {
 
     bool IsCreated() const { return texture && !failed; }
     bool CanPresent() const override { return Ready(); }
+    std::pair<int, int> Size() const override {
+        int width = 0, height = 0;
+        if (window) SDL_GetWindowSize(window, &width, &height);
+        return { width, height };
+    }
     bool ClosedByUser() const override { return closed.load(); }
 
     void Present(const uint8_t* pixels, int width, int height) override {
         if (!Ready()) return;
         RestoreGameContext restore(failed);
-        if (pixels && (width != textureWidth || height != textureHeight ||
-                       SDL_UpdateTexture(texture, nullptr, pixels, width * 4) != 0)) {
+        if (pixels && (width != textureWidth || height != textureHeight) && !ConfigureTexture(width, height)) return;
+        if (pixels && SDL_UpdateTexture(texture, nullptr, pixels, width * 4) != 0) {
             Fail("upload secondary framebuffer");
             return;
         }
@@ -159,6 +157,25 @@ class DesktopDisplay final : public BottomDisplay {
     void Fail(const char* operation) {
         fprintf(stderr, "Starship: could not %s: %s. Using the primary HUD.\n", operation, SDL_GetError());
         failed = true;
+    }
+
+    bool ConfigureTexture(int width, int height) {
+        SDL_Texture* replacement = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                                                     width, height);
+        if (!replacement || SDL_RenderSetLogicalSize(renderer, width, height) != 0) {
+            if (replacement) SDL_DestroyTexture(replacement);
+            Fail("configure secondary renderer");
+            return false;
+        }
+#if SDL_VERSION_ATLEAST(2, 0, 12)
+        SDL_SetTextureScaleMode(replacement, SDL_ScaleModeNearest);
+#endif
+        if (texture) SDL_DestroyTexture(texture);
+        texture = replacement;
+        textureWidth = width;
+        textureHeight = height;
+        hasImage = false;
+        return true;
     }
 
     void Draw() {
