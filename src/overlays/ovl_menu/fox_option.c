@@ -16,6 +16,7 @@
 #include "assets/ast_map.h"
 #include "port/interpolation/FrameInterpolation.h"
 #include "port/mods/PortEnhancements.h"
+#include "port/mods/Fichina.h"
 
 extern s32 gRankingTeamAlive[][3];
 extern Gfx gMapVenomCloudDL[];
@@ -2502,7 +2503,7 @@ void Option_RankingPlanetName_Draw(s32 rankIdx, s32 routeIdx, f32 xPos, f32 yPos
 
     if ((yPos > 58.0f) && (yPos < 197.0f)) {
         planetIdx = gSaveFile.save.data.stats[rankIdx][routeIdx].planetId & 0xF;
-        planetName = D_menu_801AEEAC[planetIdx];
+        planetName = Fichina_Abbreviation(D_menu_801AEEAC[planetIdx], planetIdx == PLANET_FORTUNA);
 
         RCP_SetupDL(&gMasterDisp, SETUPDL_83_OPTIONAL);
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 0, 255);

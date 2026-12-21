@@ -13,6 +13,7 @@
 #include "port/Engine.h"
 #include "port/dual/DualScreen.h"
 #include "port/campaign/Campaign.h"
+#include "port/mods/Fichina.h"
 #include "port/notification/notification.h"
 #include "utils/StringHelper.h"
 
@@ -621,6 +622,11 @@ void DrawEnhancementsMenu() {
         }
         
         if (UIWidgets::BeginMenu("Fixes")) {
+            UIWidgets::CVarCheckbox("Rename Fortuna to Fichina", CVAR_RENAME_FORTUNA, {
+                .tooltip = "Use Fichina and FI in the original mission titles, campaign map and rankings.",
+                .defaultValue = false,
+            });
+
             UIWidgets::CVarCheckbox("Macbeth: Level ending cutscene camera fix", "gMaCameraFix", {
                 .tooltip = "Fixes a camera bug found in the code of the game"
             });

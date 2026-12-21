@@ -19,6 +19,7 @@
 #include "assets/ast_font_3d.h"
 #include "port/interpolation/FrameInterpolation.h"
 #include "port/mods/PortEnhancements.h"
+#include "port/mods/Fichina.h"
 
 extern bool gBackToMap;
 
@@ -5601,7 +5602,8 @@ void Map_TitleCards_Draw(void) {
 
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, (s32) sMapPlanetCardAlpha);
 
-    Lib_TextureRect_IA8(&gMasterDisp, sPlanetNameCards[planetCardIdx].texture, sPlanetNameCards[planetCardIdx].width,
+    u8* title = Fichina_TitleCard(sPlanetNameCards[planetCardIdx].texture, sCurrentPlanetId == PLANET_FORTUNA);
+    Lib_TextureRect_IA8(&gMasterDisp, title, sPlanetNameCards[planetCardIdx].width,
                         sPlanetNameCards[planetCardIdx].height, sPlanetNameCards[planetCardIdx].xPos, 20.0f, 1.0f,
                         1.0f);
 
@@ -5699,7 +5701,8 @@ void Map_801A9A8C(void) {
     Lib_TextureRect_IA8(&gMasterDisp, aTextMissionNo, 112, 19, sCardXpos[0], sCardYpos[0], 1.0f, 1.0f);
     Lib_TextureRect_IA8(&gMasterDisp, missionNoTex, 16, 15, sCardXpos[1], sCardYpos[1], 1.0f, 1.0f);
 
-    Lib_TextureRect_IA8(&gMasterDisp, sPlanetNameCards[planetIdx].texture, sPlanetNameCards[planetIdx].width,
+    u8* title = Fichina_TitleCard(sPlanetNameCards[planetIdx].texture, gCurrentLevel == LEVEL_FORTUNA);
+    Lib_TextureRect_IA8(&gMasterDisp, title, sPlanetNameCards[planetIdx].width,
                         sPlanetNameCards[planetIdx].height, sPlanetNameCards[planetIdx].xPos, 94.0f, 1.0f, 1.0f);
 
     Lib_TextureRect_IA8(&gMasterDisp, sPlanetTitleCards[planetIdx].texture, sPlanetTitleCards[planetIdx].width,
@@ -5858,8 +5861,9 @@ void Map_PathInfo_Draw(s32 missionIdx, f32 x, f32 y, s32 idx) {
     RCP_SetupDL(&gMasterDisp, SETUPDL_83_OPTIONAL);
     gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 0, 255);
 
-    Graphics_DisplaySmallText(x + 12.0f - Graphics_GetSmallTextWidth(sPlanetNames[idx]) * 0.5f, y - 8.0f, 1.0f, 1.0f,
-                              sPlanetNames[idx]);
+    char* planetName = Fichina_Abbreviation(sPlanetNames[idx], idx == PLANET_FORTUNA);
+    Graphics_DisplaySmallText(x + 12.0f - Graphics_GetSmallTextWidth(planetName) * 0.5f, y - 8.0f, 1.0f, 1.0f,
+                              planetName);
 
     Graphics_DisplaySmallNumber(x + 15.0f - ((HUD_CountDigits(gMissionHitCount[missionIdx]) - 1) * 8), y + 24.0f + 1.0f,
                                 gMissionHitCount[missionIdx]);

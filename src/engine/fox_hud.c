@@ -4,6 +4,7 @@
 #include "port/interpolation/FrameInterpolation.h"
 #include "port/hooks/Events.h"
 #include "port/mods/PortEnhancements.h"
+#include "port/mods/Fichina.h"
 #include "port/dual/DualScreen.h"
 #include <stdio.h>
 #include <string.h>
@@ -710,7 +711,8 @@ void HUD_TitleCard_Draw(f32 x, f32 y) {
         HUD_VenomTitleCard_Draw();
     }
 
-    Lib_TextureRect_IA8(&gMasterDisp, sLevelTitleCard[levelIdx].titleCardTex, sLevelTitleCard[levelIdx].titleCardWidth,
+    u8* title = Fichina_TitleCard(sLevelTitleCard[levelIdx].titleCardTex, gCurrentLevel == LEVEL_FORTUNA);
+    Lib_TextureRect_IA8(&gMasterDisp, title, sLevelTitleCard[levelIdx].titleCardWidth,
                         sLevelTitleCard[levelIdx].titleCardHeight, x2, y2, 1.0f, 1.0f);
 
     if ((gSavedObjectLoadIndex == 0) && (gAllRangeCheckpoint == 0) && (gCurrentLevel != LEVEL_VENOM_ANDROSS) &&
@@ -1682,7 +1684,8 @@ void HUD_PauseScreen_Update(void) {
                 RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
                 gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, 255, 255);
 
-                Lib_TextureRect_IA8(&gMasterDisp, sLevelTitleCard[j].titleCardTex, sLevelTitleCard[j].titleCardWidth,
+                u8* title = Fichina_TitleCard(sLevelTitleCard[j].titleCardTex, gCurrentLevel == LEVEL_FORTUNA);
+                Lib_TextureRect_IA8(&gMasterDisp, title, sLevelTitleCard[j].titleCardWidth,
                                     sLevelTitleCard[j].titleCardHeight, x2, y2 + i, 1.0f, 1.0f);
 
                 HUD_MsgWindowBg_Draw2(x1 - 10.0f, y0 - 4.0f, 4.7f, 2.8f);
