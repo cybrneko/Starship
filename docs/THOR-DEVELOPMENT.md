@@ -671,6 +671,11 @@ the original direct Venom transition. A Z shortcut is also available.
   executable on Artemis and as AArch64 on Ariadne. The NixOS build
   required X11 development headers for SDL's system-window API and
   literal-text ImGui label calls to satisfy format-security hardening.
+  The native x86 `starship-assets` utility also completed a private
+  extraction of the player's US 1.1 ROM. Both ZIP archives passed
+  integrity checks, and all 15,898 game archive entries and 13 port
+  archive entries had identical CRCs and uncompressed sizes to the
+  ARM64-generated archives.
   A fresh isolated X11 launch opened only the game window, with the
   dual-screen checkbox unchecked. Enabling it in the Graphics menu
   opened the SDL instruments window. Captures verified the original map
