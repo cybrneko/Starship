@@ -354,17 +354,17 @@ void DrawSettingsMenu(){
 
     ImGui::SetCursorPosY(0.0f);
     if (UIWidgets::BeginMenu("Graphics")) {
-#ifdef STARSHIP_BOTTOM_WAYLAND
+#ifdef __linux__
         const bool launchAllowsDualScreen = DualScreen_LaunchAllows();
         UIWidgets::CVarCheckbox("Dual Screen Enabled", CVAR_DUAL_SCREEN_ENABLED, {
             .tooltip = "Use the secondary display for the HUD, campaign map, and cutscenes. Turn off to restore the original single-screen layout. Campaign checkpoints still work.",
             .disabled = !launchAllowsDualScreen,
             .disabledTooltip = "The STARSHIP_DUAL launch option has disabled dual-screen mode.",
-            .defaultValue = true,
+            .defaultValue = false,
         });
         UIWidgets::CVarCheckbox("Clock and Battery", CVAR_DUAL_SCREEN_DEVICE_STATUS, {
             .tooltip = "Show the clock and battery readout on the secondary gameplay and map screens.",
-            .disabled = !launchAllowsDualScreen || !CVarGetInteger(CVAR_DUAL_SCREEN_ENABLED, 1),
+            .disabled = !launchAllowsDualScreen || !CVarGetInteger(CVAR_DUAL_SCREEN_ENABLED, 0),
             .disabledTooltip = "Enable Dual Screen Enabled to change this setting.",
             .defaultValue = true,
         });

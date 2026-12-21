@@ -92,14 +92,54 @@ index 086b95c4..37052c76 100644
 +    }
 +    virtual void CancelFramebufferReadbackRGBA8() {}
 diff --git a/src/graphic/Fast3D/backends/gfx_sdl2.cpp b/src/graphic/Fast3D/backends/gfx_sdl2.cpp
-index 7eed432d..cc3d4e94 100644
+index 7eed432d..3057706b 100644
 --- a/src/graphic/Fast3D/backends/gfx_sdl2.cpp
 +++ b/src/graphic/Fast3D/backends/gfx_sdl2.cpp
-@@ -637 +637,2 @@ void GfxWindowBackendSDL2::SyncFramerateWithTime() const {
+@@ -551,0 +552,29 @@ void GfxWindowBackendSDL2::OnMouseButtonUp(int btn) const {
++static bool IsPresentationOnlyWindowEvent(const SDL_Event& event) {
++    Uint32 windowId = 0;
++    switch (event.type) {
++        case SDL_WINDOWEVENT: windowId = event.window.windowID; break;
++        case SDL_KEYDOWN:
++        case SDL_KEYUP: windowId = event.key.windowID; break;
++        case SDL_TEXTEDITING: windowId = event.edit.windowID; break;
++        case SDL_TEXTINPUT: windowId = event.text.windowID; break;
++#if SDL_VERSION_ATLEAST(2, 0, 22)
++        case SDL_TEXTEDITING_EXT: windowId = event.editExt.windowID; break;
++#endif
++        case SDL_MOUSEMOTION: windowId = event.motion.windowID; break;
++        case SDL_MOUSEBUTTONDOWN:
++        case SDL_MOUSEBUTTONUP: windowId = event.button.windowID; break;
++        case SDL_MOUSEWHEEL: windowId = event.wheel.windowID; break;
++#if SDL_VERSION_ATLEAST(2, 0, 12)
++        case SDL_FINGERDOWN:
++        case SDL_FINGERUP:
++        case SDL_FINGERMOTION: windowId = event.tfinger.windowID; break;
++#endif
++        case SDL_DROPFILE:
++        case SDL_DROPTEXT:
++        case SDL_DROPBEGIN:
++        case SDL_DROPCOMPLETE: windowId = event.drop.windowID; break;
++    }
++    SDL_Window* window = windowId ? SDL_GetWindowFromID(windowId) : nullptr;
++    return window && SDL_GetWindowData(window, "libultraship.presentation_only");
++}
++
+@@ -552,0 +582,9 @@ void GfxWindowBackendSDL2::HandleSingleEvent(SDL_Event& event) {
++    // Auxiliary presentation windows handle their own resize and close events.
++    // Keep their mouse and keyboard input out of the game and its GUI.
++    if (IsPresentationOnlyWindowEvent(event)) {
++        if (event.type == SDL_DROPFILE || event.type == SDL_DROPTEXT) SDL_free(event.drop.file);
++#if SDL_VERSION_ATLEAST(2, 0, 22)
++        if (event.type == SDL_TEXTEDITING_EXT) SDL_free(event.editExt.text);
++#endif
++        return;
++    }
+@@ -637 +675,2 @@ void GfxWindowBackendSDL2::SyncFramerateWithTime() const {
 -    const int64_t next = previous_time + 10 * FRAME_INTERVAL_US_NUMERATOR / FRAME_INTERVAL_US_DENOMINATOR;
 +    const int64_t interval = 10 * FRAME_INTERVAL_US_NUMERATOR / FRAME_INTERVAL_US_DENOMINATOR;
 +    const int64_t next = previous_time + interval;
-@@ -668,4 +669,3 @@ void GfxWindowBackendSDL2::SyncFramerateWithTime() const {
+@@ -668,4 +707,3 @@ void GfxWindowBackendSDL2::SyncFramerateWithTime() const {
 -    if (left > 0 && t - next < 10000) {
 -        // In case it takes some time for the application to wake up after sleep,
 -        // or inaccurate mTimer,

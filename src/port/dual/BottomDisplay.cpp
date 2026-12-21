@@ -17,7 +17,22 @@
 
 using Clock = std::chrono::steady_clock;
 
-struct BottomDisplay::Connection {
+// Owns a private Wayland connection to Armada's existing secondary Gamescope.
+class ArmadaBottomDisplay final : public BottomDisplay {
+  public:
+    ArmadaBottomDisplay();
+    ~ArmadaBottomDisplay() override;
+    void Poll() override;
+    bool Ready() const override;
+    bool CanPresent() const override;
+    void Present(const uint8_t* pixels, int width, int height) override;
+
+  private:
+    struct Connection;
+    std::unique_ptr<Connection> connection;
+};
+
+struct ArmadaBottomDisplay::Connection {
     struct Buffer {
         wl_buffer* handle = nullptr;
         uint32_t* pixels = nullptr;
@@ -275,11 +290,11 @@ struct BottomDisplay::Connection {
     }
 };
 
-BottomDisplay::BottomDisplay() : connection(std::make_unique<Connection>()) {
+ArmadaBottomDisplay::ArmadaBottomDisplay() : connection(std::make_unique<Connection>()) {
     Poll();
 }
-BottomDisplay::~BottomDisplay() = default;
-void BottomDisplay::Poll() {
+ArmadaBottomDisplay::~ArmadaBottomDisplay() = default;
+void ArmadaBottomDisplay::Poll() {
     if (connection) {
         connection->Poll();
         if (connection->failed) {
@@ -288,17 +303,15 @@ void BottomDisplay::Poll() {
         }
     }
 }
-bool BottomDisplay::Ready() const { return connection && connection->presented; }
-bool BottomDisplay::CanPresent() const { return Ready() && connection->Available(); }
-void BottomDisplay::Present(const uint8_t* pixels, int width, int height) {
+bool ArmadaBottomDisplay::Ready() const { return connection && connection->presented; }
+bool ArmadaBottomDisplay::CanPresent() const { return Ready() && connection->Available(); }
+void ArmadaBottomDisplay::Present(const uint8_t* pixels, int width, int height) {
     if (connection) connection->Present(pixels, width, height);
 }
+
+std::unique_ptr<BottomDisplay> BottomDisplay::CreateArmada() {
+    return std::make_unique<ArmadaBottomDisplay>();
+}
 #else
-struct BottomDisplay::Connection {};
-BottomDisplay::BottomDisplay() = default;
-BottomDisplay::~BottomDisplay() = default;
-void BottomDisplay::Poll() {}
-bool BottomDisplay::Ready() const { return false; }
-bool BottomDisplay::CanPresent() const { return false; }
-void BottomDisplay::Present(const uint8_t*, int, int) {}
+std::unique_ptr<BottomDisplay> BottomDisplay::CreateArmada() { return nullptr; }
 #endif

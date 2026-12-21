@@ -3,21 +3,21 @@
 #include <cstdint>
 #include <memory>
 
-// Owns a private Wayland connection to Armada's existing secondary Gamescope.
-// The renderer supplies pixels in top-to-bottom RGBA8 order.
+// Presents the original HUD framebuffer in top-to-bottom RGBA8 order.
 class BottomDisplay {
   public:
-    BottomDisplay();
-    ~BottomDisplay();
+    virtual ~BottomDisplay() = default;
     BottomDisplay(const BottomDisplay&) = delete;
     BottomDisplay& operator=(const BottomDisplay&) = delete;
 
-    void Poll();
-    bool Ready() const;
-    bool CanPresent() const;
-    void Present(const uint8_t* pixels, int width, int height);
+    static std::unique_ptr<BottomDisplay> CreateArmada();
+    static std::unique_ptr<BottomDisplay> CreateDesktop(int width, int height);
+    virtual void Poll() = 0;
+    virtual bool Ready() const = 0;
+    virtual bool CanPresent() const = 0;
+    virtual void Present(const uint8_t* pixels, int width, int height) = 0;
+    virtual bool ClosedByUser() const { return false; }
 
-  private:
-    struct Connection;
-    std::unique_ptr<Connection> connection;
+  protected:
+    BottomDisplay() = default;
 };

@@ -1,9 +1,10 @@
 # Starship Dual-Screen Edition development notes
 
 Target hardware is Ariadne, an AYN Thor Max with Snapdragon 8 Gen 2,
-Adreno 740 and 16 GB RAM. All game builds and asset extraction described
-here ran natively on its AArch64 Linux CPU. Armada was
-`20261218.f5af3ab` (Fedora 44), kernel `7.2.6`.
+Adreno 740 and 16 GB RAM. The initial builds and asset extraction ran
+natively on its AArch64 Linux CPU. Armada was `20261218.f5af3ab`
+(Fedora 44), kernel `7.2.6`. Desktop support was subsequently built
+natively on Artemis, an x86_64 NixOS workstation.
 
 ## Source baseline
 
@@ -12,7 +13,7 @@ here ran natively on its AArch64 Linux CPU. Armada was
 | [HarbourMasters/Starship v2.0.0](https://github.com/HarbourMasters/Starship/tree/cb19785b51698185a688e17ba1a34c7889195bdb) | `cb19785b51698185a688e17ba1a34c7889195bdb` |
 | [Pinned libultraship](https://github.com/Kenix3/libultraship/tree/45c4f8d6c19c6176f5e0918917c655ea09ecc212) | `45c4f8d6c19c6176f5e0918917c655ea09ecc212` |
 | [Pinned Torch](https://github.com/HarbourMasters/Torch/tree/f75facb20883570ed091e8ae733ec0539f606e57) | `f75facb20883570ed091e8ae733ec0539f606e57` |
-| Local libultraship revision | `558982e0df259839f380c42cf53b0bba624cd707` (asynchronous readback in `a4b6c4bb1f626bdf7f834491041e495954e3b196`, based on `87f53cd0d7bcc6fe9a0c396fb0d8723c977b9dd9`) |
+| Local libultraship revision | `5c14dc10c41e4ee099be3e0ef9032d8a9f51f488` (auxiliary SDL window input isolation, based on `558982e0df259839f380c42cf53b0bba624cd707` and async readback revision `a4b6c4bb1f626bdf7f834491041e495954e3b196`) |
 | [Shipwright Android Dual Screen](https://github.com/chilhaps/Shipwright-Android-Dual-Screen/tree/33185ad59e011959aa6a6fbcf4a854f123b7e4a3) | `33185ad59e011959aa6a6fbcf4a854f123b7e4a3` |
 | [Shipwright Android Dual Screen Bleeding Edge](https://github.com/Dizax-git/Shipwright-Android-Dual-Screen-Bleeding-Edge/tree/d76f5aad2b746fe2c633bfbd8180290dafa6e612) | `d76f5aad2b746fe2c633bfbd8180290dafa6e612` |
 | [Armada](https://github.com/armada-os/armada/tree/f5af3abd9e3bbc595cce8db777bbd0d9958ab895) | `f5af3abd9e3bbc595cce8db777bbd0d9958ab895` |
@@ -34,7 +35,9 @@ The local submodule includes a framebuffer selection flag which clears
 color through the active graphics API, asynchronous RGBA8 readback in
 the OpenGL backend, and a fixed-resolution framebuffer with separate
 logical and pixel dimensions. The SDL pacing adjustment preserves frame
-deadlines across brief overruns. The patch contains all these changes.
+deadlines across brief overruns. Presentation-only SDL windows receive
+their own window events while gameplay input and the primary menu remain
+associated with the game window. The patch contains all these changes.
 
 Other fetched revisions observed in the successful native build:
 
@@ -117,15 +120,17 @@ non-Steam game with Start In set to the same directory. Disable forced
 compatibility tools. On Ariadne the created shortcut points to
 `/home/armada/dev/starship-dual/Starship/build-native/Starship`.
 The optional `launch-thor.sh` script is copied beside the built executable.
-Use `STARSHIP_DUAL=0 %command%` in Steam's launch options for single-screen
-operation, or `STARSHIP_DUAL=1 %command%` to request the companion and
-log an unavailable-display diagnostic. Without an override, the game
-looks for Armada's stable secondary socket. `STARSHIP_DUAL_FULLSCREEN=0`
-keeps the existing window mode. The CMake option
-`-DSTARSHIP_BOTTOM_WAYLAND=OFF` builds without the Wayland integration.
+Use `STARSHIP_DUAL=0 %command%` in Steam's launch options to force
+single-screen operation. `STARSHIP_DUAL=1` permits the saved preference
+to take effect, and is unnecessary in ordinary use. When enabled, the
+game looks for Armada's stable secondary socket and otherwise opens a
+regular SDL desktop window. `STARSHIP_DUAL_FULLSCREEN=0` keeps the
+existing primary window mode when using the Armada backend. The CMake
+option `-DSTARSHIP_BOTTOM_WAYLAND=OFF` omits the private Armada Wayland
+connection while retaining the SDL desktop presenter on Linux.
 
-In the F1 **Graphics** menu, **Dual Screen Enabled** defaults to enabled
-and is saved in `starship.cfg.json`. Turning it off restores the original
+In the F1 **Graphics** menu, **Dual Screen Enabled** defaults to disabled
+on a fresh configuration and is saved in `starship.cfg.json`. Turning it off restores the original
 gameplay HUD, map layout and camera, prologue, and single-screen menus,
 and closes Starship's private secondary Wayland surface so Armada's
 existing lower-screen client can become visible again. Campaign
@@ -135,6 +140,63 @@ reopen the secondary surface during the same game session. A launch with
 checkbox controls the device readout on the gameplay and map panels,
 including during pause. Its saved preference is retained while dual-screen
 mode is disabled.
+
+### Desktop Linux x86_64
+
+The same source tree builds natively on x86_64 Linux. Install the Linux
+dependencies above (or the packages listed in `docs/BUILDING.md`),
+adding X11 headers where SDL's system-window headers require them.
+Wayland client development headers, wayland-protocols and wayland-scanner
+are optional for the Armada backend. On Artemis, a temporary Nixpkgs
+26.05 build shell supplied the following dependencies. The tested
+Nixpkgs source path was `/nix/store/bbcd1p6sa1y7s2h7812hxqv89spxfyq3-source`;
+on a flake-only NixOS installation, pass `-I nixpkgs=<nixpkgs source>`
+to `nix-shell` if the default Nix search path has no Nixpkgs entry.
+
+```sh
+nix-shell -p cmake ninja pkg-config SDL2 libGL libzip libpng zlib bzip2 \
+  nlohmann_json tinyxml-2 spdlog libogg libvorbis boost wayland \
+  wayland-protocols wayland-scanner libffi libx11 libxext libxrandr libxi \
+  libxcursor libxinerama libxkbcommon ccache
+```
+
+From the Starship checkout on the x86_64 machine, build with:
+
+```sh
+cmake -S . -B build-x86 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+cmake --build build-x86 --target Starship starship-assets -j 3
+```
+
+Generate the asset archives privately with `starship-assets` as described
+above, or copy the player's already-generated archives into `build-x86`.
+For normal use, run `cd build-x86 && ./Starship`. The executable built on
+Artemis is linked against its native NixOS libraries. Other Linux
+distributions can build against their own native dependencies using the
+same CMake commands. Keep the player's ROM, extracted archive, settings
+and saves out of Git and distributable packages.
+
+Enable **Dual Screen Enabled** under F1 → Graphics. On a regular Linux
+desktop the game opens a separate, resizable **Starship instruments**
+window, selecting a display other than the primary game's display when
+possible. The desktop compositor retains control of placement. Move or
+maximize the instruments window using the window manager, or press F11
+with that window focused to toggle its fullscreen mode. The original
+310x270 logical instrument panel is rendered at 620x540 and scaled
+proportionally into the entire available window, centered with black
+margins as needed. The Thor continues using its existing exact 2x scale
+to 1240x1080. On a single-monitor desktop the primary game must be
+windowed to open the separate HUD safely. Closing the instruments
+window disables dual-screen mode and restores the original HUD; the
+game and campaign remain active.
+
+Optional launch environment overrides are `STARSHIP_DUAL_BACKEND=auto`
+(the default), `armada`, or `desktop`. Set
+`STARSHIP_DUAL_MONITOR=<SDL display index>` to select an explicit
+desktop monitor using its zero-based SDL index. A Wayland compositor
+may choose a different initial window position. The device readout uses
+local time and SDL's power information, so a machine with no reported
+battery shows just the clock.
 
 On Ariadne, the top Gamescope session reports a 120 Hz display mode,
 but the game-side SDL swap interval can limit Starship to 60 rendered
@@ -277,7 +339,7 @@ polled without waiting on subsequent frames, and the CPU copies a
 completed capture for presentation. One capture may be outstanding at
 a time. Captures from earlier pause or idle modes are discarded, and a
 stalled fence triggers the existing single-screen fallback.
-BottomDisplay owns a private nonblocking Wayland
+The Armada presenter owns a private nonblocking Wayland
 connection and a three-slot shared memory buffer pool. It scales pixels
 to the actual compositor surface, preserves aspect ratio, requests a
 frame callback, drops obsolete frames when buffers are busy and creates
@@ -289,6 +351,13 @@ secondary surface closes, the output is removed, callbacks or releases
 stall, or acquisition fails, the HUD returns to the main display on the
 next original frame. Closing the private surface restores the previous
 bottom client. No new service or competing DRM lease is created.
+The desktop presenter uploads the same completed pixels to a streaming
+SDL texture, retains a completed texture for window resize and expose
+events, and presents with its own renderer. It restores the game's
+OpenGL context after work on the auxiliary renderer, uses SDL's logical
+size for aspect-preserving scaling, and handles the instruments window's
+resize, close and F11 events. Closing that window switches the saved
+dual-screen preference off and returns the HUD to the primary display.
 
 Ariadne's live device profile confirmed DSI-2 as the right-rotated top
 1080x1920 panel and DSI-1 as the right-rotated bottom 1080x1240 panel.
@@ -598,6 +667,33 @@ the original direct Venom transition. A Z shortcut is also available.
   The configuration file recorded the checkbox values and the user
   confirmed that both options worked. The map camera also switches its
   overview target on the next idle or route-selection update.
+- The desktop implementation compiled natively as an x86_64 ELF
+  executable on Artemis and as AArch64 on Ariadne. The NixOS build
+  required X11 development headers for SDL's system-window API and
+  literal-text ImGui label calls to satisfy format-security hardening.
+  A fresh isolated X11 launch opened only the game window, with the
+  dual-screen checkbox unchecked. Enabling it in the Graphics menu
+  opened the SDL instruments window. Captures verified the original map
+  stars, clock and battery, and the original Corneria gauges and
+  counters on the instruments window during paused gameplay. A resize
+  from 1116x972 to 1280x720 preserved the HUD's aspect ratio with centered
+  side margins while paused. Closing the auxiliary window returned the
+  HUD to the original main-screen positions, saved the disabled
+  preference, and left the campaign running. The game exited with
+  status 0 and a valid mission-start checkpoint.
+  A subsequent native Wayland run under isolated Weston opened both
+  SDL windows with the saved enabled preference. Its scene graph
+  measured 60 primary and 30 secondary commits per second at the title
+  screen. That game also exited with status 0. The x86 test configuration
+  and test campaign were moved to the ignored `build-x86/test-data`
+  directory before the user launched a fresh game on Artemis. The user
+  confirmed the real desktop build worked, including two windowed
+  surfaces on the same initial monitor, and preferred manual placement.
+  Ariadne selected the private Armada presenter, used its existing
+  1240x1080 surface, and the user confirmed the Thor layout looked right.
+  Ariadne subsequently went offline before the final literal UI label
+  and desktop hidden-window checks could be synced and rebuilt there.
+  Those final source changes compiled and ran successfully on Artemis.
 
 ## Remaining hardware verification
 

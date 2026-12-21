@@ -2,6 +2,7 @@
 #include <Fast3D/interpreter.h>
 #include <Fast3D/backends/gfx_rendering_api.h>
 #include <window/Window.h>
+#include <window/gui/Gui.h>
 #include "port/Engine.h"
 #include "DualScreen.h"
 #include "BottomDisplay.h"
@@ -30,6 +31,8 @@ std::unique_ptr<BottomDisplay> bottom;
 int framebuffer = -1;
 bool initialized = false;
 bool enabledForFrame = false;
+bool armadaPresentation = false;
+bool wasAvailable = false;
 bool deviceStatusEnabled = true;
 bool drawingHud = false;
 bool hudUsed = false;
@@ -72,7 +75,7 @@ Vp prologueViewport = { { { 640, 480, G_MAXZ / 2, 0 },
 }
 
 bool DualScreen_LaunchAllows() {
-#ifdef STARSHIP_BOTTOM_WAYLAND
+#ifdef __linux__
     static const bool allowed = [] {
         const char* setting = std::getenv("STARSHIP_DUAL");
         return !setting || std::strcmp(setting, "1") == 0;
@@ -86,7 +89,7 @@ bool DualScreen_LaunchAllows() {
 extern "C" void DualScreen_NewFrame() {
     // Apply configuration changes only before building a new display list.
     // The current list may still be replayed for interpolated frames.
-    enabledForFrame = DualScreen_LaunchAllows() && CVarGetInteger(CVAR_DUAL_SCREEN_ENABLED, 1);
+    enabledForFrame = DualScreen_LaunchAllows() && CVarGetInteger(CVAR_DUAL_SCREEN_ENABLED, 0);
     const bool showStatus = CVarGetInteger(CVAR_DUAL_SCREEN_DEVICE_STATUS, 1) != 0;
     if (deviceStatusEnabled != showStatus) {
         deviceStatusEnabled = showStatus;
@@ -97,7 +100,21 @@ extern "C" void DualScreen_NewFrame() {
     idleRequested = false;
     idleUsed = DUAL_IDLE_NONE;
     hudPaused = false;
-    if (enabledForFrame && bottom) bottom->Poll();
+    if (enabledForFrame && bottom) {
+        bottom->Poll();
+        if (bottom->ClosedByUser()) {
+            CVarSetInteger(CVAR_DUAL_SCREEN_ENABLED, 0);
+            Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+            enabledForFrame = false;
+        }
+    }
+    const bool available = DualScreen_IsAvailable();
+    if (wasAvailable && !available) {
+        lastFrameHadHud = false;
+        idlePresented = DUAL_IDLE_NONE;
+        nextPresentation = {};
+    }
+    wasAvailable = available;
 }
 
 extern "C" void DualScreen_SetPaused(int paused) {
@@ -224,7 +241,7 @@ double perfHudSubmitMs = 0.0;
 void DualScreen_Present() {
     perfHudReadMs = 0.0;
     perfHudSubmitMs = 0.0;
-#ifdef STARSHIP_BOTTOM_WAYLAND
+#ifdef __linux__
     if (!enabledForFrame) {
         if (initialized) DualScreen_Shutdown();
         return;
@@ -233,13 +250,25 @@ void DualScreen_Present() {
     auto* api = interpreter->GetCurrentRenderingAPI();
     if (!initialized) {
         initialized = true;
-        const char* setting = std::getenv("STARSHIP_DUAL");
         if (std::strcmp(api->GetName(), "OpenGL") != 0) return;
-        if (!setting) {
-            const char* runtime = std::getenv("XDG_RUNTIME_DIR");
-            if (!runtime || !std::filesystem::exists(std::filesystem::path(runtime) / "gamescope-secondary")) return;
+        const char* runtime = std::getenv("XDG_RUNTIME_DIR");
+        std::error_code error;
+        armadaPresentation = runtime && std::filesystem::exists(std::filesystem::path(runtime) / "gamescope-secondary", error);
+        if (const char* backend = std::getenv("STARSHIP_DUAL_BACKEND")) {
+            if (std::strcmp(backend, "armada") == 0) armadaPresentation = true;
+            else if (std::strcmp(backend, "desktop") == 0) armadaPresentation = false;
+            else if (std::strcmp(backend, "auto") != 0) {
+                fprintf(stderr, "Starship: invalid secondary display backend, using automatic selection\n");
+            }
         }
-        bottom = std::make_unique<BottomDisplay>();
+        if (armadaPresentation) {
+            bottom = BottomDisplay::CreateArmada();
+        } else {
+            bottom = BottomDisplay::CreateDesktop(HudPixelWidth, HudPixelHeight);
+        }
+        if (!bottom) {
+            fprintf(stderr, "Starship: secondary display unavailable, using the primary HUD\n");
+        }
     }
     if (!bottom) return;
     bottom->Poll();
@@ -255,7 +284,7 @@ void DualScreen_Present() {
         fprintf(stderr, "Starship: HUD framebuffer created (%d, %dx%d)\n", framebuffer, HudPixelWidth, HudPixelHeight);
         const char* fullscreen = std::getenv("STARSHIP_DUAL_FULLSCREEN");
         auto window = Ship::Context::GetInstance()->GetWindow();
-        if ((!fullscreen || std::strcmp(fullscreen, "0") != 0) && !window->IsFullscreen()) {
+        if (armadaPresentation && (!fullscreen || std::strcmp(fullscreen, "0") != 0) && !window->IsFullscreen()) {
             window->SetFullscreen(true);
         }
         return;
@@ -356,6 +385,7 @@ void DualScreen_Shutdown() {
     }
     bottom.reset();
     initialized = false;
+    wasAvailable = false;
     pendingCapture = {};
     lastFrameHadHud = false;
     idlePresented = DUAL_IDLE_NONE;
