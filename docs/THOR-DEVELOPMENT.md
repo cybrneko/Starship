@@ -834,6 +834,59 @@ The player's ROM, generated O2R archives, EEPROM, checkpoints and
 configuration files are excluded. Each player runs the supplied
 `starship-assets` utility to generate their local O2R archives.
 
+### Optional Fichina name correction (2026-12-20)
+
+F1 → Enhancements → Fixes → **Rename Fortuna to Fichina** is
+unchecked by default and saved as `gRenameFortunaToFichina`. The
+correction applies independently of dual-screen and campaign checkpoint
+settings. It changes the map and mission title cards (including the
+pause screen) and uses FI on the campaign strip and saved ranking
+routes. The original level ID 14, planet ID 12, scene ID 11, resource
+names, route table, and EEPROM and campaign checkpoint format are
+unchanged.
+
+The original map and in-mission Fortuna IA8 title cards are identical
+168x28 textures in the tested US 1.1 archive. The enhancement builds
+a private title texture at runtime using original glyph regions from
+the Fortuna, Katina, Sector Y and Macbeth title cards in the player's
+own game archive. Only the top name row is recomposed; the original
+Former Defense Post subtitle and card dimensions are preserved. No
+replacement title textures are stored in the project. The original
+resource is selected immediately when the checkbox is unchecked.
+The US 1.1 archive's 779 message resources were scanned, with no
+Fortuna or Fichina references in the decoded text. Recorded speech
+has not been exhaustively audited.
+
+The native x86 build was tested with an isolated valid Fortuna
+checkpoint (Corneria → Meteo → Fortuna, 199 hits). The default
+campaign strip showed FO, and toggling the checkbox in the map
+changed it to FI with both the checkpoint and EEPROM hashes intact.
+The selected planet's briefing and the live all-range mission's
+pause screen displayed the original-style Fichina title. Turning the
+option off during pause restored Fortuna, with the mission-start
+checkpoint and EEPROM hashes unchanged. Normal course confirmation
+saved mission index 2, level 14 and the same planet route and score.
+An isolated ranking fixture extended a preexisting valid default
+ranking route to include Fortuna, with a correctly recomputed test
+EEPROM checksum. In single-screen mode, its FO label switched to FI
+while the ranking score, route, team status and entire EEPROM file
+remained unchanged. The test games exited normally.
+
+Source revision `76791ceed04081a6d3d22a9634dab0f110d7ed3f` compiled
+on Artemis in both the NixOS and native Fedora 44 build environments,
+and on Ariadne in the existing native ARM64 build container. A private
+Fedora X11 launch also verified the corrected single-screen campaign
+strip and briefing, and exited with status zero. The ARM64 executable
+has been installed at the existing Steam shortcut path and its native
+library dependencies resolve. Physical Thor verification of this
+specific correction is pending.
+
+Updated publication archives and checksums are in
+`build-x86/publish/76791cee/`. The earlier publication archives
+remain available. The updated archives include the new F1 setting
+instructions and exclude private ROMs, extracted O2R archives and
+user configuration and saves.
+
 ## Remaining hardware verification
 
 The user has tested Corneria, Sector Y, radio, score, shield changes,
