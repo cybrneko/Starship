@@ -2587,8 +2587,10 @@ void Map_ZoomPlanet_Update(void) {
     switch (sMapSubState) {
         case 0:
             // The player has committed to this route, before the briefing starts.
-            Map_CurrentLevel_Setup();
-            Campaign_SaveMission(gCurrentLevel);
+            if (Campaign_IsEnabled()) {
+                Map_CurrentLevel_Setup();
+                Campaign_SaveMission(gCurrentLevel);
+            }
             Map_ZoomPlanet_Setup();
 
             D_menu_801CD94C = 0;

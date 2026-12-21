@@ -12,6 +12,7 @@
 #include <Fast3D/interpreter.h>
 #include "port/Engine.h"
 #include "port/dual/DualScreen.h"
+#include "port/campaign/Campaign.h"
 #include "port/notification/notification.h"
 #include "utils/StringHelper.h"
 
@@ -230,6 +231,11 @@ void DrawSpeakerPositionEditor() {
 
 void DrawSettingsMenu(){
     if(UIWidgets::BeginMenu("Settings")){
+        UIWidgets::CVarCheckbox("Campaign Checkpoints Enabled", CVAR_CAMPAIGN_CHECKPOINTS, {
+            .tooltip = "Resume campaigns at mission boundaries. Disable to use the original campaign flow and preserve the existing checkpoint file.",
+            .defaultValue = true,
+        });
+        UIWidgets::PaddedSeparator();
         if (UIWidgets::BeginMenu("Audio")) {
             UIWidgets::CVarSliderFloat("Master Volume", "gGameMasterVolume", 0.0f, 1.0f, 1.0f, {
                 .format = "%.0f%%",

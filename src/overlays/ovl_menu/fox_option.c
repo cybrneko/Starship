@@ -1003,6 +1003,10 @@ void Option_MainMenu_Update(void) {
             break;
 
         case 13:
+            if (!Campaign_IsEnabled()) {
+                sMainMenuState = 1;
+                break;
+            }
             if (Option_Input_MoveCursor_Y(&sCampaignMenuCursor, 1, true, 1, 20, 5, 4, gMainController,
                                           &D_menu_801B9180)) {
                 AUDIO_PLAY_SFX(NA_SE_ARWING_CURSOR, gDefaultSfxSource, 4);
@@ -1137,7 +1141,7 @@ void Option_MainMenu_Draw(void) {
     }
 
     Option_CardLightning_Update();
-    if (sMainMenuState == 13) {
+    if (sMainMenuState == 13 && Campaign_IsEnabled()) {
         Graphics_FillRectangle(&gMasterDisp, 58, 80, 262, 160, 0, 0, 40, 235);
         RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
         gDPSetPrimColor(gMasterDisp++, 0, 0, 255, 255, sCampaignMenuCursor == 0 ? 0 : 255, 255);

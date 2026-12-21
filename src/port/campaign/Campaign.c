@@ -9,6 +9,8 @@ static CampaignCheckpoint sCheckpoint;
 static bool sAvailable;
 static bool sContinue;
 static bool sActive;
+static bool sEnabled = true;
+static bool sOwnsCheckpoint;
 
 int32_t Campaign_ValidateRoute(const CampaignCheckpoint* c) {
     switch (c->level) {
@@ -41,22 +43,32 @@ int32_t Campaign_ValidateRoute(const CampaignCheckpoint* c) {
     return true;
 }
 
-void Campaign_Refresh(void) {
-    sContinue = false;
-    sAvailable = CampaignFile_Read(&sCheckpoint);
+void Campaign_UpdatePreference(void) {
+    bool enabled = CVarGetInteger(CVAR_CAMPAIGN_CHECKPOINTS, 1) != 0;
+    if (enabled != sEnabled) {
+        sEnabled = enabled;
+        Campaign_Refresh();
+    }
 }
 
-int32_t Campaign_HasCheckpoint(void) { return sAvailable; }
+int32_t Campaign_IsEnabled(void) { return sEnabled; }
+
+void Campaign_Refresh(void) {
+    sContinue = false;
+    sAvailable = sEnabled && CampaignFile_Read(&sCheckpoint);
+}
+
+int32_t Campaign_HasCheckpoint(void) { return sEnabled && sAvailable; }
 
 int32_t Campaign_RequestContinue(void) {
-    sContinue = CampaignFile_Read(&sCheckpoint);
+    sContinue = sEnabled && CampaignFile_Read(&sCheckpoint);
     sAvailable = sContinue;
     return sContinue;
 }
 
 static void Campaign_Save(int32_t level, CampaignMapSelection selection) {
     CampaignCheckpoint c = { 0 };
-    if (!sActive || gVersusMode || gMissionNumber < 0 || gMissionNumber >= 7) return;
+    if (!sEnabled || !sActive || gVersusMode || gMissionNumber < 0 || gMissionNumber >= 7) return;
     c.level = level;
     c.mission = gMissionNumber;
     c.expert = gExpertMode;
@@ -89,6 +101,7 @@ static void Campaign_Save(int32_t level, CampaignMapSelection selection) {
     for (s32 i = 0; i < 24; i++) c.pathStatus[i] = gPlanetPathStatus[i];
     if (CampaignFile_Write(&c)) {
         sAvailable = true;
+        sOwnsCheckpoint = true;
         sCheckpoint = c;
     }
 }
@@ -105,6 +118,8 @@ void Campaign_SaveMap(int32_t level, int32_t previousMissionStatus, int32_t alte
 void Campaign_StartNew(void) {
     sActive = true;
     sContinue = false;
+    sOwnsCheckpoint = false;
+    if (!sEnabled) return;
     // Match the new-run branch of Player_Setup, even if a prior run was abandoned.
     gClearPlayerInfo = true;
     gTotalHits = gHitCount = 0;
@@ -123,9 +138,10 @@ void Campaign_StartNew(void) {
 }
 
 int32_t Campaign_Restore(CampaignMapSelection* selection) {
-    if (!sContinue) return false;
+    if (!sEnabled || !sContinue) return false;
     sContinue = false;
     sActive = true;
+    sOwnsCheckpoint = true;
     const CampaignCheckpoint* c = &sCheckpoint;
     *selection = c->mapSelection;
     gCurrentLevel = c->level;
@@ -161,7 +177,7 @@ int32_t Campaign_Restore(CampaignMapSelection* selection) {
 }
 
 void Campaign_End(void) {
-    if (sActive) {
+    if (sEnabled && sActive && sOwnsCheckpoint) {
         CampaignFile_Remove();
         sAvailable = false;
     }
@@ -171,4 +187,5 @@ void Campaign_End(void) {
 void Campaign_Leave(void) {
     sActive = false;
     sContinue = false;
+    sOwnsCheckpoint = false;
 }

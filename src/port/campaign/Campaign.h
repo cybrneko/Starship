@@ -1,6 +1,8 @@
 #pragma once
 #include <stdint.h>
 
+#define CVAR_CAMPAIGN_CHECKPOINTS "gCampaignCheckpointsEnabled"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -21,6 +23,8 @@ typedef struct CampaignCheckpoint {
     CampaignMapSelection mapSelection;
 } CampaignCheckpoint;
 
+void Campaign_UpdatePreference(void);
+int32_t Campaign_IsEnabled(void);
 void Campaign_Refresh(void);
 int32_t Campaign_HasCheckpoint(void);
 int32_t Campaign_RequestContinue(void);

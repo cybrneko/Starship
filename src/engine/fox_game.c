@@ -424,6 +424,7 @@ void Game_Update(void) {
     bool hudPass;
 
     DualScreen_NewFrame();
+    Campaign_UpdatePreference();
 
     // @port: @event: Call GamePreUpdateEvent
     CALL_EVENT(GamePreUpdateEvent);
