@@ -24,16 +24,29 @@ the F1 menu to set the following preferences.
   display and defaults to off. Armada uses its existing secondary session;
   desktop Linux opens a resizable instruments window.
 - **Graphics → Dynamic Bottom Screen Layout** adapts the HUD to the
-  secondary window and defaults to the fixed Thor layout.
+  secondary display's aspect ratio to fill its available area. Enable
+  this on handhelds with different screen proportions. It defaults to
+  the fixed Thor layout.
 - **Graphics → Clock and Battery** controls the device readout.
 - **Settings → Campaign Checkpoints Enabled** enables resuming a campaign
   at safe mission boundaries and defaults to on.
 - **Enhancements → Fixes → Rename Fortuna to Fichina** is an optional
   display-name correction.
 
-For building this fork, including its pinned renderer, or extracting a
-supported player-owned ROM, follow the [native Linux build and launch
-instructions](docs/THOR-DEVELOPMENT.md#native-build-and-launch).
+### Native Linux releases
+
+Unpack all the files together in a writable directory. The release
+includes `starship.o2r` (the port's resources) and `gamecontrollerdb.txt`.
+From that directory, generate your game archive with your own supported
+Star Fox 64 ROM, or place an existing compatible `sf64.o2r` there.
+
+```sh
+./starship-assets '/absolute/path/to/your/Star Fox 64.z64'
+./Starship
+```
+
+For building this fork, including its pinned renderer, follow the
+[native Linux build and launch instructions](docs/THOR-DEVELOPMENT.md#native-build-and-launch).
 
 Clone the dual-screen branch and its dependencies with:
 

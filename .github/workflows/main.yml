@@ -181,7 +181,8 @@ jobs:
           cmake -H. -Bbuild-cmake -GNinja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-cmake --config Release -j3
           (cd build-cmake && cpack -G External)
-          wget -O gamecontrollerdb.txt https://github.com/mdqinc/SDL_GameControllerDB/blob/master/gamecontrollerdb.txt
+          cp third_party/SDL_GameControllerDB/gamecontrollerdb.txt gamecontrollerdb.txt
+          cp third_party/SDL_GameControllerDB/LICENSE gamecontrollerdb-license.txt
           mv README.md readme.txt
           mv build-cmake/*.appimage starship.appimage
       - name: Upload build
@@ -193,6 +194,7 @@ jobs:
             config.yml
             assets
             gamecontrollerdb.txt
+            gamecontrollerdb-license.txt
 
   build-switch:
     needs: generate-port-o2r

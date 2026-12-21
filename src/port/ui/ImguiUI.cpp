@@ -376,7 +376,7 @@ void DrawSettingsMenu(){
             .defaultValue = true,
         });
         UIWidgets::CVarCheckbox("Dynamic Bottom Screen Layout", CVAR_DUAL_SCREEN_DYNAMIC_LAYOUT, {
-            .tooltip = "Adapt the positions of instruments and map elements to the secondary window's aspect ratio. The original Thor layout is retained at 1240x1080.",
+            .tooltip = "Fill the secondary display by adapting the positions of instruments and map elements to its aspect ratio. The original Thor layout is retained at 1240x1080.",
             .disabled = !launchAllowsDualScreen || !CVarGetInteger(CVAR_DUAL_SCREEN_ENABLED, 0),
             .disabledTooltip = "Enable Dual Screen Enabled to change this setting.",
             .defaultValue = false,

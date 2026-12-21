@@ -84,6 +84,13 @@ GameEngine::GameEngine() {
     const std::string main_path = Ship::Context::GetPathRelativeToAppDirectory("sf64.o2r");
 #ifdef __linux__
     const std::string assets_path = Ship::Context::GetPathRelativeToAppBundle("starship.o2r");
+    if (!fs::is_regular_file(assets_path)) {
+        const std::string message = "The Starship port archive is missing.\n\nExpected: " + assets_path +
+                                    "\n\nUse the starship.o2r supplied with this release, or run starship-assets --port-only "
+                                    "from the source or release directory.";
+        ShowMessage("Starship - Port resources missing", message.c_str());
+        exit(EXIT_FAILURE);
+    }
 #else
     const std::string assets_path = Ship::Context::GetPathRelativeToAppDirectory("starship.o2r");
 #endif

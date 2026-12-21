@@ -97,28 +97,26 @@ cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release \
 cmake --build build-native --target Starship starship-assets -j 5
 ```
 
-For a new build, run the asset utility from the source directory, using a
-supported ROM supplied by the player. It uses the pinned Torch library
-and refuses to overwrite existing archive files. The tested US 1.1 ROM
-was extracted privately on Ariadne. Both ZIP-format archives passed
-`unzip -t`. Do not commit a ROM or either extracted archive.
+An ordinary native Linux build generates `starship.o2r` from the tracked
+port resources and copies the vendored SDL controller database into the
+build directory. The port archive contains the port's additional gauge
+textures and shaders and requires no player ROM. For a new build, run
+the asset utility from the build directory with a supported ROM supplied
+by the player. It uses the pinned Torch library and preserves existing
+archives. Keep the player's ROM and `sf64.o2r` private.
 
 ```sh
-./build-native/starship-assets '/absolute/path/to/your/Star Fox 64.z64'
-cp sf64.o2r starship.o2r build-native/
+cd build-native
+./starship-assets '/absolute/path/to/your/Star Fox 64.z64'
+./Starship
 ```
 
-Place a controller database in the build directory if available. The
-existing PortMaster installation on Ariadne supplied a working
+The build preserves an existing custom controller database. The initial
+PortMaster installation on Ariadne supplied a working
 `gamecontrollerdb.txt` (740 mappings). The [PortMaster listing](https://portmaster.games/port/?name=starship)
 was investigated. Its pre-existing binary was verified as AArch64 but
 was not a working installation and did not contain the player archive.
 The local native build does not require that binary.
-
-```sh
-cd build-native
-./Starship
-```
 
 In Steam, add the native `Starship` binary from `build-native` as a
 non-Steam game with Start In set to the same directory. Disable forced
@@ -177,8 +175,8 @@ cmake -S . -B build-x86 -G Ninja -DCMAKE_BUILD_TYPE=Release \
 cmake --build build-x86 --target Starship starship-assets -j 3
 ```
 
-Generate the asset archives privately with `starship-assets` as described
-above, or copy the player's already-generated archives into `build-x86`.
+Generate the game archive privately with `starship-assets` as described
+above, or copy the player's already-generated `sf64.o2r` into `build-x86`.
 For normal use, run `cd build-x86 && ./Starship`. The executable built on
 Artemis is linked against its native NixOS libraries. Other Linux
 distributions can build against their own native dependencies using the

@@ -427,6 +427,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(starship-assets EXCLUDE_FROM_ALL tools/armada-assets.cpp)
     target_link_libraries(starship-assets PRIVATE torch libzip::zip ${ADDITIONAL_LIBRARY_DEPENDENCIES})
     configure_file(scripts/launch-thor.sh ${CMAKE_BINARY_DIR}/launch-thor.sh COPYONLY)
+    if(NOT EXISTS "${CMAKE_BINARY_DIR}/gamecontrollerdb.txt")
+        configure_file(third_party/SDL_GameControllerDB/gamecontrollerdb.txt
+                       ${CMAKE_BINARY_DIR}/gamecontrollerdb.txt COPYONLY)
+    endif()
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "NintendoSwitch")
@@ -659,16 +663,37 @@ add_custom_target(
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/sf64.o2r" "${CMAKE_BINARY_DIR}/sf64.o2r"
 )
 
-add_custom_target(
-    GeneratePortO2R
-    DEPENDS TorchExternal
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    COMMAND ${TORCH_EXECUTABLE} pack port starship.o2r o2r
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/starship.o2r" "${CMAKE_BINARY_DIR}/starship.o2r"
-)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
+    # The port archive contains the tracked port resources and requires no ROM.
+    # Generate it alongside the native executable as part of a normal build.
+    file(GLOB_RECURSE STARSHIP_PORT_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/port/*")
+    add_custom_command(
+        OUTPUT "${CMAKE_BINARY_DIR}/starship.o2r"
+        DEPENDS starship-assets ${STARSHIP_PORT_FILES}
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        COMMAND ${CMAKE_COMMAND} -E remove -f "${CMAKE_BINARY_DIR}/starship.o2r.tmp"
+        COMMAND $<TARGET_FILE:starship-assets> --port-only "${CMAKE_BINARY_DIR}/starship.o2r.tmp"
+        COMMAND ${CMAKE_COMMAND} -E rename "${CMAKE_BINARY_DIR}/starship.o2r.tmp" "${CMAKE_BINARY_DIR}/starship.o2r"
+        VERBATIM
+    )
+    add_custom_target(GeneratePortO2R DEPENDS "${CMAKE_BINARY_DIR}/starship.o2r")
+    add_dependencies(${PROJECT_NAME} GeneratePortO2R)
+else()
+    add_custom_target(
+        GeneratePortO2R
+        DEPENDS TorchExternal
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        COMMAND ${TORCH_EXECUTABLE} pack port starship.o2r o2r
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/starship.o2r" "${CMAKE_BINARY_DIR}/starship.o2r"
+    )
+endif()
 
 if("${CMAKE_SYSTEM_NAME}" STREQUAL "Linux")
   install(FILES "${CMAKE_BINARY_DIR}/starship.o2r" DESTINATION . COMPONENT ${PROJECT_NAME})
+  install(FILES "${CMAKE_SOURCE_DIR}/third_party/SDL_GameControllerDB/gamecontrollerdb.txt"
+          DESTINATION . COMPONENT ${PROJECT_NAME})
+  install(FILES "${CMAKE_SOURCE_DIR}/third_party/SDL_GameControllerDB/LICENSE"
+          DESTINATION . RENAME gamecontrollerdb-license.txt COMPONENT ${PROJECT_NAME})
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
