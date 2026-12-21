@@ -890,6 +890,56 @@ remain available. The updated archives include the new F1 setting
 instructions and exclude private ROMs, extracted O2R archives and
 user configuration and saves.
 
+### Linux release resources (2026-12-21)
+
+A report from a Duo user identified two missing files in the previous
+publication archives. A native Linux build now generates `starship.o2r`
+using the existing Torch packer, and copies the pinned SDL controller
+database to the build directory. The database and its license are
+included under `third_party/SDL_GameControllerDB/`. The asset utility
+can generate `sf64.o2r` with the supplied port archive already present,
+and `starship-assets --port-only` can independently rebuild that port
+archive from the `port/` directory. Missing port resources cause an
+explicit startup diagnostic.
+
+For a native Linux publication build, check out the committed source,
+build the game and asset utility, then run the packaging script with
+the resulting build directory and an empty publication directory:
+
+```sh
+scripts/package-linux.sh build-native publish
+```
+
+The optional third argument specifies a host-native `starship-assets`
+packer when packaging binaries built on another architecture or in a
+different runtime environment. The optional fourth argument supplies
+the fetched dependency source directory for license notices. The script
+packs only committed port inputs and extraction metadata alongside the
+executables, controller database, licenses, and instructions. It includes
+the prebuilt port archive and excludes the player's ROM, `sf64.o2r`,
+configuration and saves. The release instructions explain how to enable
+the existing dynamic layout for other display proportions.
+
+Revision `e3c59f0fe594dfc2bccb99021cf044d54d66df58` built on Artemis
+under NixOS and Fedora 44. Three independent US 1.1 extraction tests
+produced game archives with all 15,898 resource names, sizes, and CRCs
+matching the earlier verified archive. One test began without either
+archive and two began with a prebuilt port archive. All three port
+archives had the same 13 entries, each matching the tracked port files.
+Repeating extraction preserved both existing archives byte-for-byte.
+ZIP integrity checks passed. The missing-port diagnostic was also
+verified to exit with status one.
+
+The freshly unpacked Fedora release loaded both archives and 758 Linux
+controller mappings in a private X11 session. The title, narration and
+map rendered, the 1280x720 test secondary window used a 480x270 logical
+canvas, and both native test games exited with status zero. The static
+Thor layout remains the default. Ariadne was unreachable during this
+round, so a new ARM64 executable and physical Duo verification are
+pending. The new x86_64 archive, checksums, and an architecture-neutral
+support-file archive for existing ARM64 and x86_64 installations are
+available locally in `build-x86/publish/e3c59f0f/`.
+
 ## Remaining hardware verification
 
 The user has tested Corneria, Sector Y, radio, score, shield changes,
