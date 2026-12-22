@@ -940,6 +940,32 @@ pending. The new x86_64 archive, checksums, and an architecture-neutral
 support-file archive for existing ARM64 and x86_64 installations are
 available locally in `build-x86/publish/e3c59f0f/`.
 
+Later on December 21, Ariadne came online. The same source built natively
+in its existing Fedora 44 AArch64 container, including the automatic
+port archive target. Both executables resolve their native library
+dependencies on Armada OS. The renderer source files match the pinned
+fork revision, and the prior executable and asset tool were retained
+alongside the new build. The existing game archive, controller database
+and campaign checkpoint have unchanged SHA-256 checksums.
+
+The complete ARM64 release was unpacked into a separate directory on
+Ariadne. The included `starship-assets` generated the game archive from
+the player's US 1.1 ROM in approximately 11 seconds while preserving the
+bundled port archive. All 15,898 game entries matched the reference CRCs
+and sizes, and independently generating the 13-entry port archive on
+AArch64 also matched the shipped resources. Repeating the extraction
+preserved both archives. A bounded 15-second native SDL offscreen launch
+loaded both archives and 758 controller mappings successfully; the test
+ended at its planned timeout. Physical Duo display testing remains
+pending.
+
+Matching native ARM64 and x86_64 publication archives, with source
+revision `7df16c19` (the packaging source plus its initial test notes),
+are staged in `build-x86/publish/7df16c19/`. Both archives passed the
+support-file and private-data exclusion checks and their SHA-256
+checksums. The existing Steam shortcut on Ariadne points to the updated
+native executable.
+
 ## Remaining hardware verification
 
 The user has tested Corneria, Sector Y, radio, score, shield changes,
