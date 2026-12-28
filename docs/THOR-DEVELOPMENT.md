@@ -245,7 +245,13 @@ from a shell). The game writes `starship-frame-trace.csv` in its working
 directory, reporting rendered-frame intervals, draw and simulation gaps,
 secondary-display timing and the last observed audio queue depth. A new
 diagnostic launch replaces the previous trace. Regular launches do not
-write this file.
+write this file. The appended `capture_ms` column measures PBO command
+submission. It is included in `readback_ms`, which also covers zero-timeout
+polling, mapping, copying and unmapping. A poll can finish in a different
+row. On DMA-BUF, `submit_ms` measures GL submission and surface commit.
+These are host elapsed times. The frame callback and release arrive later.
+`hud_ms` includes the entire secondary service call, including event dispatch.
+The HUD display lists themselves execute inside `draw_ms`.
 
 ## Rendering and presentation
 
@@ -365,19 +371,60 @@ background across that transition.
 
 `GameEngine::RunCommands` replays original display lists for interpolated
 frames. `DualScreen_Present` runs after a successful interpreted frame,
-limited to at most roughly 30 readbacks per second. It reads only the
-HUD target, as RGBA8, into an OpenGL pixel pack buffer. A GPU fence is
-polled without waiting on subsequent frames, and the CPU copies a
-completed capture for presentation. One capture may be outstanding at
-a time. Captures from earlier pause or idle modes are discarded, and a
-stalled fence triggers the existing single-screen fallback.
-The Armada presenter owns a private nonblocking Wayland
-connection and a three-slot shared memory buffer pool. It scales pixels
-to the actual compositor surface, preserves aspect ratio, requests a
-frame callback, drops obsolete frames when buffers are busy and creates
-a fresh `wl_buffer` identity after each release. This avoids Gamescope's
-shared-memory texture caching issue documented in SchismTracker-Divisi.
-The exact 2x Thor scale converts each source pixel only once.
+with a 33 ms presentation interval. At 120 rendered FPS the HUD normally
+submits every fourth frame. Rendering, interpolation, radio logic and
+simulation still use the original display lists and cadence.
+
+### Armada GPU presentation
+
+The game owns the OpenGL context and a private Wayland connection to
+`gamescope-secondary`. Gamescope owns the output and DRM lease. A second
+render context or a second lease would duplicate work here. A shared GL
+context alone would still need a way to present across the compositor
+boundary. The primary renderer can blit directly from the existing
+single-sample Fast3D HUD texture into a reusable export texture. This
+also keeps HUD drawing independent of compositor backpressure.
+
+On builds with EGL and the stable linux-dmabuf protocol, Starship requests
+EGL for SDL X11 when the Armada socket is present. Explicit SDL settings
+take precedence. Set `STARSHIP_HUD_TRANSFER=shm` to force the previous
+transfer path. Look for `DMA-BUF HUD active` in stderr to confirm selection.
+
+- Three surface-sized opaque RGB textures are allocated once. EGLImage
+  export supplies the actual fourcc, modifier, plane count, stride and
+  offset. Accept only single-plane layouts advertised by the compositor.
+  Wayland carries the descriptor during asynchronous import and each local
+  descriptor is closed after marshalling. Each texture, FBO and imported
+  Wayland buffer persists for the lifetime of the connection.
+- The game blits the original HUD with nearest filtering and the original
+  row orientation. During pause a GPU copy of the last submission preserves
+  the instruments and only the status area is updated. No CPU pixel data
+  enters the DMA-BUF path. The initial black surface uses shared memory.
+- On Mesa and Gamescope the producer flushes GL commands before commit
+  and relies on implicit DMA-BUF synchronization. Writes require a free
+  slot and a completed frame callback. Only Wayland release returns a
+  slot to the producer. The latest submission stays reserved for paused
+  updates. Busy frames are skipped and the previous image stays visible.
+  There is no secondary swap interval, blocking fence wait or worker queue.
+  The existing three-second watchdog also covers import and release stalls.
+- Missing export support, an incompatible layout or an asynchronous
+  rejection selects the existing PBO path. Builds without EGL or the
+  stable protocol XML skip DMA-BUF. Desktop SDL uses the PBO and streaming
+  texture. The private connection and all GL objects are released on exit
+  or display shutdown.
+
+### Readback fallback
+
+The fallback reads the HUD into one reusable pixel pack buffer, polls
+its GL fence with zero timeout on later frames, then maps and copies it.
+The CPU swaps the completed vector into place for full updates and
+copies only the status rectangle on pause. Armada converts and scales
+to a released shared-memory slot and creates a fresh Wayland buffer
+identity per submission for Gamescope's shared-memory texture cache.
+A stale capture is discarded after a mode or status change. A second PBO
+would permit more in-flight captures, but the measured submission cost
+was small and the completed capture still needs CPU conversion.
+
 The presenter never runs gameplay code or processes game input. If the
 secondary surface closes, the output is removed, callbacks or releases
 stall, or acquisition fails, the HUD returns to the main display on the
@@ -390,6 +437,98 @@ OpenGL context after work on the auxiliary renderer, uses SDL's logical
 size for aspect-preserving scaling, and handles the instruments window's
 resize, close and F11 events. Closing that window switches the saved
 dual-screen preference off and returns the HUD to the primary display.
+
+### Ariadne measurements, December 27
+
+The original checkout already used an asynchronous PBO. On the Adreno 740,
+submission cost about 0.03 ms. A ready fence did not make mapping and
+copying free. The largest costs were on completion and CPU scaling. The
+old private Wayland surface used shared memory, with no explicit texture
+upload in the game. Gamescope consumed the buffers. Desktop SDL used
+a streaming texture. Neither presenter spawned a second simulation.
+
+These runs used the native ARM64 release flags, Mesa 26.3.1 and the
+original 120 FPS interpolation setting. A temporary test executable
+called the game's mission entry point in a disposable save directory.
+Each scene used the same test executable for all three paths. The primary SDL surface was offscreen for the longer runs.
+The secondary Gamescope presented to the physical 1240×1080 panel. Audio used the
+dummy driver. The opening sequences ran without controller input and
+included the transition into player control. All three scenes used
+the same 4–63.5 second window out of each 65 second trace. Timing excludes
+the separate diagnostic build used to check pixels.
+
+| Mission | Path | FPS | 1% low FPS | p99 ms | Max ms | >12.5 ms | HUD ms/update | CPU % | GPU % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Corneria | Single | 120.00 | 118.28 | 8.357 | 10.38 | 0 | — | 18.9 | 6.4 |
+| Corneria | PBO | 120.00 | 93.72 | 8.357 | 18.99 | 22 | 1.555 | 22.5 | 7.4 |
+| Corneria | DMA-BUF | 120.00 | 115.65 | 8.359 | 17.07 | 2 | 0.103 | 20.9 | 7.4 |
+| Sector Y | Single | 119.94 | 96.49 | 9.295 | 38.40 | 1 | — | 28.4 | 6.6 |
+| Sector Y | PBO | 119.96 | 103.85 | 8.362 | 28.88 | 11 | 1.425 | 33.9 | 7.6 |
+| Sector Y | DMA-BUF | 120.00 | 88.27 | 9.439 | 15.58 | 17 | 0.101 | 30.8 | 7.6 |
+| Venom, Andross | Single | 120.00 | 117.41 | 8.359 | 15.48 | 1 | — | 22.7 | 6.2 |
+| Venom, Andross | PBO | 119.94 | 68.00 | 8.382 | 40.73 | 60 | 1.763 | 26.9 | 8.1 |
+| Venom, Andross | DMA-BUF | 119.96 | 114.32 | 8.362 | 29.50 | 1 | 0.102 | 22.0 | 8.1 |
+
+Average FPS is rate-limited. The 1% low is 1000 divided by the mean of
+the slowest 1% of intervals. Median intervals were 8.333 ms. HUD cost
+sums all secondary service calls over submitted updates. CPU is the final process
+CPU reading from ps, where one fully used core is 100%. GPU is an approximate
+process busy fraction from one MSM DRM fdinfo engine counter sampled
+about once a second. These estimates are process-specific and exclude
+Gamescope. Charging prevents a meaningful device power comparison.
+
+The PBO path spent 0.81–1.10 ms polling and copying completed frames
+and 0.48–0.51 ms converting, scaling and submitting. GPU submissions
+took 0.05–0.06 ms of host time. The PBO path had 92 HUD calls
+over 4 ms, 89 of them followed by an interval over 12.5 ms. No DMA-BUF
+HUD call reached 4 ms. These measurements include driver overhead.
+They do not isolate GPU execution time or the physical scanout latency.
+
+Sector Y had a worse offscreen 1% low with DMA-BUF. The slowest 1% of
+those intervals averaged 6.27 ms between presentation and the next
+draw, also visible in single-screen mode at 6.48 ms. With the primary
+Xwayland window on the primary Gamescope, separate 3–26 second Sector Y
+runs yielded 74.32, 75.63 and 87.16 FPS for the single, PBO and GPU
+1% lows respectively. The corresponding frame counts above 12.5 ms
+were 17, 14 and 4. Each case was one pass and temperature, game events
+and compositor scheduling were uncontrolled. Only runs with a confirmed
+secondary screen contributed dual measurements.
+
+Separate diagnostic runs logged the radio and boss state once per
+second. Corneria included 22 samples with the radio active, followed by
+player control. A verified dual-screen Venom run captured Andross with
+the boss flag set, at 120 FPS with a 119.17 FPS 1% low over seconds
+55–62. This is a short sample of the encounter. Two primary Xwayland
+launches of the instrumented Venom test failed the secondary startup
+check before the ready callback. Both reverted to the primary HUD.
+The offscreen primary repeat used DMA-BUF with the real secondary panel.
+A fresh primary Gamescope launch after clean shutdown reached the ready
+callback with each backend, including three accepted DMA-BUF imports.
+The cause of the two earlier startup failures remains unresolved.
+
+A separate test-only read compared the source to twelve exported Sector Y
+frames. Every RGB pixel matched nearest-neighbor 2× replication, including
+changing gameplay pixels. Wayland diagnostics confirmed three plane
+descriptors at offset zero, 5120-byte stride and modifier
+`0x0500000000000001`, repeated commits and releases. Those diagnostic
+reads are absent from the release. The final ARM64 X11 build submitted
+without PBO calls. An earlier build also passed forced shared-memory,
+desktop and single-screen runs. A synthetic SDL
+quit returned exit code zero, destroyed the private surface, and left the
+same secondary socket and output available. Linux x86-64 passed an SDL
+offscreen windowed dual-display smoke test. Physical Duo, long play,
+pause and resume, visual scanout and repeated lease loss need hands-on
+verification.
+
+To compare modes with your own inputs, preserve each trace under a new
+name after exiting. Use `STARSHIP_DUAL=0`, then enable dual screen with
+`STARSHIP_HUD_TRANSFER=shm`, then unset the override and verify the DMA-BUF
+log. The fallback also includes a vector swap optimization in current
+builds. The baseline above predates that change.
+
+```sh
+python3 scripts/hud-profile.py --start-ms 4000 --end-ms 63500 single.csv shm.csv gpu.csv
+```
 
 Ariadne's live device profile confirmed DSI-2 as the right-rotated top
 1080x1920 panel and DSI-1 as the right-rotated bottom 1080x1240 panel.
