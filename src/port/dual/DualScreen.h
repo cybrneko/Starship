@@ -78,6 +78,7 @@ void DualScreen_Present();
 void DualScreen_Shutdown();
 bool DualScreen_LaunchAllows();
 bool DualScreen_LayoutChanged();
+extern double perfHudCaptureMs;
 extern double perfHudReadMs;
 extern double perfHudSubmitMs;
 #endif

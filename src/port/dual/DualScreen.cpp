@@ -321,10 +321,12 @@ extern "C" void DualScreen_End(Gfx** displayList) {
     drawingHud = false;
 }
 
+double perfHudCaptureMs = 0.0;
 double perfHudReadMs = 0.0;
 double perfHudSubmitMs = 0.0;
 
 void DualScreen_Present() {
+    perfHudCaptureMs = 0.0;
     perfHudReadMs = 0.0;
     perfHudSubmitMs = 0.0;
 #ifdef __linux__
@@ -455,7 +457,8 @@ void DualScreen_Present() {
             bottom.reset();
             return;
         }
-        perfHudReadMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - readStart).count();
+        perfHudCaptureMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - readStart).count();
+        perfHudReadMs += perfHudCaptureMs;
         pendingCapture = { true, hudPaused, refreshPausedStatus, idleUsed, deviceStatusRevision };
         nextPresentation = now + std::chrono::milliseconds(33);
     } else if (!hudUsed && lastFrameHadHud) {

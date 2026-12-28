@@ -496,7 +496,7 @@ void GameEngine::RunCommands(Gfx* Commands, const std::vector<std::unordered_map
         return std::chrono::duration<double, std::milli>(end - start).count();
     };
     if (trace && frame == 0) {
-        std::fputs("frame,time_ms,interval_ms,draw_ms,gap_ms,hud_ms,readback_ms,submit_ms,audio_samples,vis,interpolation\n", trace);
+        std::fputs("frame,time_ms,interval_ms,draw_ms,gap_ms,hud_ms,readback_ms,submit_ms,audio_samples,vis,interpolation,capture_ms\n", trace);
     }
     for (const auto& m : mtx_replacements) {
         const auto drawStart = trace ? PerfClock::now() : PerfClock::time_point{};
@@ -505,11 +505,11 @@ void GameEngine::RunCommands(Gfx* Commands, const std::vector<std::unordered_map
             DualScreen_Present();
             if (trace) {
                 const auto present = PerfClock::now();
-                std::fprintf(trace, "%u,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d,%d\n",
+                std::fprintf(trace, "%u,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%.3f\n",
                              frame, ms(traceStart, swap), ms(previousSwap, swap), ms(drawStart, swap),
                              ms(previousPresent, drawStart), ms(swap, present), perfHudReadMs, perfHudSubmitMs,
                              perfAudioQueuedSamples.load(std::memory_order_relaxed), gVIsPerFrame,
-                             interpreter->mInterpolationIndex);
+                             interpreter->mInterpolationIndex, perfHudCaptureMs);
                 if (++frame % 120 == 0) std::fflush(trace);
                 previousSwap = swap;
                 previousPresent = present;
