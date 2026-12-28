@@ -304,6 +304,19 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND STARSHIP_BOTTOM_WAYLAND)
             set_source_files_properties(src/port/dual/BottomDisplay.cpp
                 PROPERTIES COMPILE_DEFINITIONS STARSHIP_BOTTOM_WAYLAND)
             target_link_libraries(${PROJECT_NAME} PRIVATE PkgConfig::BOTTOM_WAYLAND)
+            set(DMABUF_XML ${BOTTOM_PROTOCOLS}/stable/linux-dmabuf/linux-dmabuf-v1.xml)
+            if(TARGET OpenGL::EGL AND EXISTS "${DMABUF_XML}")
+                set(DMABUF_HEADER ${CMAKE_CURRENT_BINARY_DIR}/linux-dmabuf-client.h)
+                set(DMABUF_CODE ${CMAKE_CURRENT_BINARY_DIR}/linux-dmabuf-protocol.c)
+                add_custom_command(OUTPUT ${DMABUF_HEADER} ${DMABUF_CODE}
+                    COMMAND ${BOTTOM_WAYLAND_SCANNER} client-header ${DMABUF_XML} ${DMABUF_HEADER}
+                    COMMAND ${BOTTOM_WAYLAND_SCANNER} private-code ${DMABUF_XML} ${DMABUF_CODE}
+                    DEPENDS ${DMABUF_XML} VERBATIM)
+                target_sources(${PROJECT_NAME} PRIVATE ${DMABUF_HEADER} ${DMABUF_CODE})
+                set_property(SOURCE src/port/dual/BottomDisplay.cpp APPEND PROPERTY COMPILE_DEFINITIONS STARSHIP_DMABUF)
+                set_property(SOURCE src/port/Engine.cpp APPEND PROPERTY COMPILE_DEFINITIONS STARSHIP_DMABUF)
+                target_link_libraries(${PROJECT_NAME} PRIVATE OpenGL::EGL)
+            endif()
         endif()
     endif()
 endif()

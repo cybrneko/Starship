@@ -408,7 +408,7 @@ void DualScreen_Present() {
                     std::memcpy(pixels.data() + offset, readbackPixels.data() + offset, (hudPixelWidth - left) * 4);
                 }
             } else {
-                std::memcpy(pixels.data(), readbackPixels.data(), pixels.size());
+                pixels.swap(readbackPixels);
             }
             static bool reported = false;
             static const bool diagnostics = std::getenv("STARSHIP_DUAL_DIAGNOSTICS") != nullptr;
@@ -451,6 +451,18 @@ void DualScreen_Present() {
     if (hudUsed && now >= nextPresentation) {
         // Offscreen OpenGL targets are inverted by Fast3D, so the first readback row is the top.
         const auto readStart = std::chrono::steady_clock::now();
+        const int left = refreshPausedStatus ? (DUAL_STATUS_LEFT + DualScreen_ExtraWidth()) * 2 : 0;
+        const int top = refreshPausedStatus ? (DUAL_STATUS_TOP + DualScreen_ExtraHeight()) * 2 : 0;
+        if (armadaPresentation && bottom->PresentTexture(reinterpret_cast<uintptr_t>(api->GetFramebufferTextureId(framebuffer)),
+                                                        hudPixelWidth, hudPixelHeight, left, top)) {
+            perfHudSubmitMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - readStart).count();
+            nextPresentation = now + std::chrono::milliseconds(33);
+            lastFrameHadHud = idleUsed == DUAL_IDLE_NONE;
+            idlePresented = idleUsed;
+            presentedDeviceStatusRevision = deviceStatusRevision;
+            bottom->Poll();
+            return;
+        }
         if (!api->BeginFramebufferReadbackRGBA8(framebuffer, hudPixelWidth, hudPixelHeight)) {
             fprintf(stderr, "Starship: HUD readback could not start, using the primary HUD\n");
             api->CancelFramebufferReadbackRGBA8();

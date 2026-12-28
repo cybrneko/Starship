@@ -18,6 +18,9 @@ class BottomDisplay {
     virtual bool CanPresent() const = 0;
     virtual std::pair<int, int> Size() const = 0;
     virtual void Present(const uint8_t* pixels, int width, int height) = 0;
+    // The presenter can consume the source in the current GL context.
+    // A nonzero left/top requests a paused status update. False selects readback.
+    virtual bool PresentTexture(uintptr_t texture, int width, int height, int left, int top) { return false; }
     virtual bool ClosedByUser() const { return false; }
 
   protected:

@@ -15,6 +15,10 @@
 #include <array>
 #include <vector>
 
+#ifdef STARSHIP_DMABUF
+#include "DmabufHud.h"
+#endif
+
 using Clock = std::chrono::steady_clock;
 
 // Owns a private Wayland connection to Armada's existing secondary Gamescope.
@@ -27,6 +31,7 @@ class ArmadaBottomDisplay final : public BottomDisplay {
     bool CanPresent() const override;
     std::pair<int, int> Size() const override;
     void Present(const uint8_t* pixels, int width, int height) override;
+    bool PresentTexture(uintptr_t texture, int w, int h, int left, int top) override;
 
   private:
     struct Connection;
@@ -39,6 +44,9 @@ struct ArmadaBottomDisplay::Connection {
         uint32_t* pixels = nullptr;
     };
 
+#ifdef STARSHIP_DMABUF
+    DmabufHud gpu;
+#endif
     wl_display* display = nullptr;
     wl_registry* registry = nullptr;
     wl_compositor* compositor = nullptr;
@@ -60,8 +68,13 @@ struct ArmadaBottomDisplay::Connection {
     Clock::time_point lastRelease = Clock::now();
     uint64_t submitted = 0, completed = 0, released = 0;
 
-    static void Global(void* data, wl_registry* registry, uint32_t id, const char* interface, uint32_t) {
+    static void Global(void* data, wl_registry* registry, uint32_t id, const char* interface, uint32_t version) {
         auto& c = *static_cast<Connection*>(data);
+#ifdef STARSHIP_DMABUF
+        if (!strcmp(interface, zwp_linux_dmabuf_v1_interface.name)) {
+            c.gpu.Bind(registry, id, version);
+        }
+#endif
         if (!strcmp(interface, wl_compositor_interface.name)) {
             c.compositor = static_cast<wl_compositor*>(wl_registry_bind(registry, id, &wl_compositor_interface, 1));
         } else if (!strcmp(interface, wl_shm_interface.name)) {
@@ -110,6 +123,9 @@ struct ArmadaBottomDisplay::Connection {
     }
 
     ~Connection() {
+#ifdef STARSHIP_DMABUF
+        gpu.Close();
+#endif
         if (!display) return;
         if (callback) wl_callback_destroy(callback);
         if (toplevel) xdg_toplevel_destroy(toplevel);
@@ -250,6 +266,10 @@ struct ArmadaBottomDisplay::Connection {
             }
         } };
         wl_buffer_add_listener(buffer->handle, &bufferListener, this);
+        Commit(buffer->handle);
+    }
+
+    void Commit(wl_buffer* handle) {
         callback = wl_surface_frame(surface);
         static const wl_callback_listener frameListener = { [](void* data, wl_callback* callback, uint32_t) {
             auto& c = *static_cast<Connection*>(data);
@@ -261,7 +281,7 @@ struct ArmadaBottomDisplay::Connection {
         } };
         wl_callback_add_listener(callback, &frameListener, this);
         deadline = Clock::now() + std::chrono::seconds(3);
-        wl_surface_attach(surface, buffer->handle, 0, 0);
+        wl_surface_attach(surface, handle, 0, 0);
         wl_surface_damage(surface, 0, 0, width, height);
         wl_surface_commit(surface);
         submitted++;
@@ -279,8 +299,17 @@ struct ArmadaBottomDisplay::Connection {
         if (!surface && compositor && shm && shell && pendingWidth && pendingHeight) OpenWindow();
         if (configured && !pool && pendingWidth && pendingHeight) {
             if (!Allocate()) { failed = true; return; }
+#ifdef STARSHIP_DMABUF
+            gpu.Prepare(width, height);
+#endif
             Present(nullptr, 0, 0);
         }
+#ifdef STARSHIP_DMABUF
+        // Treat prolonged import or release stalls like a lost frame callback.
+        if (presented && !callback && !gpu.CanSubmit() && Clock::now() >= deadline) {
+            failed = true;
+        }
+#endif
         if ((!presented || callback) && Clock::now() >= deadline) failed = true;
         if (presented && !callback && !Available() && Clock::now() - lastRelease > std::chrono::seconds(3)) {
             fprintf(stderr, "Starship: secondary buffers stalled (%llu submitted, %llu callbacks, %llu releases)\n",
@@ -305,10 +334,30 @@ void ArmadaBottomDisplay::Poll() {
     }
 }
 bool ArmadaBottomDisplay::Ready() const { return connection && connection->presented; }
-bool ArmadaBottomDisplay::CanPresent() const { return Ready() && connection->Available(); }
+bool ArmadaBottomDisplay::CanPresent() const {
+    if (!Ready() || !connection->Available()) return false;
+#ifdef STARSHIP_DMABUF
+    return connection->gpu.CanSubmit();
+#else
+    return true;
+#endif
+}
 std::pair<int, int> ArmadaBottomDisplay::Size() const {
     return connection ? std::pair{connection->width, connection->height} : std::pair{0, 0};
 }
+bool ArmadaBottomDisplay::PresentTexture(uintptr_t texture, int w, int h, int left, int top) {
+#ifdef STARSHIP_DMABUF
+    if (CanPresent()) {
+        auto& c = *connection;
+        if (auto* handle = c.gpu.Blit(texture, w, h, left, top, c.width, c.height)) {
+            c.Commit(handle);
+            return true;
+        }
+    }
+#endif
+    return false;
+}
+
 void ArmadaBottomDisplay::Present(const uint8_t* pixels, int width, int height) {
     if (connection) connection->Present(pixels, width, height);
 }

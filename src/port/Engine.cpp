@@ -316,6 +316,19 @@ bool GameEngine::GenAssetFile(bool exitOnFail) {
 }
 
 void GameEngine::Create() {
+#ifdef STARSHIP_DMABUF
+    // SDL normally selects GLX on Xwayland. Mesa can export textures only
+    // from an EGL context. Respect explicit SDL and desktop backend choices.
+    const char* runtime = std::getenv("XDG_RUNTIME_DIR");
+    const char* backend = std::getenv("STARSHIP_DUAL_BACKEND");
+    const char* transfer = std::getenv("STARSHIP_HUD_TRANSFER");
+    std::error_code error;
+    if (DualScreen_LaunchAllows() && runtime && (!backend || std::strcmp(backend, "desktop") != 0) &&
+        (!transfer || std::strcmp(transfer, "shm") != 0) &&
+        fs::exists(fs::path(runtime) / "gamescope-secondary", error)) {
+        SDL_SetHintWithPriority("SDL_VIDEO_X11_FORCE_EGL", "1", SDL_HINT_DEFAULT);
+    }
+#endif
     const auto instance = Instance = new GameEngine();
     instance->AudioInit();
     DisplayListPatch::Run();
