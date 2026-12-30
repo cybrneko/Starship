@@ -1128,6 +1128,16 @@ ldd -r build-native/Starship
 ldd -r build-native/starship-assets
 ```
 
+For publication, copy the license notices from the same build container
+before packaging. The release script checks both executables' relative
+library paths and the architecture of each bundled library.
+
+```sh
+podman cp starship-dual-build:/usr/share/licenses/fmt/LICENSE build-native/armada-libs/fmt-LICENSE.txt
+podman cp starship-dual-build:/usr/share/licenses/spdlog/LICENSE build-native/armada-libs/spdlog-LICENSE.txt
+scripts/package-linux.sh build-native publish
+```
+
 Both binaries resolved the libraries on Ariadne. An isolated native
 offscreen launch loaded both archives and 740 controller mappings and
 ran to the planned 10-second timeout. The asset utility regenerated all

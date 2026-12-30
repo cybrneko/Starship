@@ -52,6 +52,27 @@ mkdir -p "$package/licenses"
 # asset utility. No player ROM or extracted game archive is required.
 git archive HEAD config.yml assets port LICENSE.md | tar -x -C "$package"
 cp "$build_dir/Starship" "$build_dir/starship-assets" "$package/"
+
+# A build linked against the Fedora 44 logging ABI needs its matching
+# libraries on Armada 45. Only stage the two named libraries and notices.
+runtime="$build_dir/armada-libs"
+if [[ -d "$runtime" ]] || readelf -d "$build_dir/Starship" | grep -F 'armada-libs' >/dev/null; then
+    for binary in Starship starship-assets; do
+        if ! readelf -d "$build_dir/$binary" | grep -F '[$ORIGIN/armada-libs]' >/dev/null; then
+            echo "$binary needs a build RPATH of \$ORIGIN/armada-libs." >&2
+            exit 2
+        fi
+    done
+    mkdir "$package/armada-libs"
+    for library in libfmt.so.11 libspdlog.so.1.15; do
+        if [[ "$(machine "$runtime/$library")" != "$game_machine" ]]; then
+            echo "Missing or incompatible $runtime/$library" >&2
+            exit 2
+        fi
+        cp -L "$runtime/$library" "$package/armada-libs/"
+    done
+    cp "$runtime/fmt-LICENSE.txt" "$runtime/spdlog-LICENSE.txt" "$package/licenses/"
+fi
 git show HEAD:scripts/launch-thor.sh > "$package/launch-thor.sh"
 chmod +x "$package/launch-thor.sh"
 git show HEAD:third_party/SDL_GameControllerDB/gamecontrollerdb.txt > "$package/gamecontrollerdb.txt"
@@ -111,6 +132,16 @@ audio drivers. See runtime-libraries.txt for the required library
 SONAMEs and symbol versions. Keep ROMs, sf64.o2r, saves and configuration
 files private.
 EOF
+
+if [[ -d "$package/armada-libs" ]]; then
+    cat >> "$package/README.txt" <<'EOF'
+
+Keep armada-libs/ next to both executables. It supplies the matching
+versions of fmt and spdlog on systems such as Armada 45. The existing
+Steam shortcut works when upgrading in place. Preserve your sf64.o2r,
+settings, campaign checkpoint and save files.
+EOF
+fi
 
 for binary in Starship starship-assets; do
     printf '%s:\n' "$binary"

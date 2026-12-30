@@ -35,6 +35,11 @@ the F1 menu to set the following preferences.
 
 ### Native Linux releases
 
+On Armada 45, keep the included `armada-libs/` folder next to both
+executables. Older builds can fail at startup after the system update
+because they require fmt 11 and spdlog 1.15. When upgrading, keep your
+`sf64.o2r`, saves, checkpoint and settings.
+
 Unpack all the files together in a writable directory. The release
 includes `starship.o2r` (the port's resources) and `gamecontrollerdb.txt`.
 From that directory, generate your game archive with your own supported
