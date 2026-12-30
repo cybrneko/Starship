@@ -1105,6 +1105,35 @@ support-file and private-data exclusion checks and their SHA-256
 checksums. The existing Steam shortcut on Ariadne points to the updated
 native executable.
 
+### Armada 45 startup repair (2026-12-30)
+
+Armada build `20261229.c8e8a36` provides fmt 12 and spdlog 1.17.
+The existing Fedora 44 binaries require `libfmt.so.11` and
+`libspdlog.so.1.15`. Both failed during dynamic linking, before SDL
+startup. Keep the matching libraries beside the executables in
+`armada-libs/` when moving this installation. The Steam executable
+path stays the same.
+
+To reproduce the local repair from the Starship source directory with
+the original Fedora 44 build container running:
+
+```sh
+mkdir -p build-native/armada-libs
+podman exec starship-dual-build tar -C /usr/lib64 -chf - libfmt.so.11 libspdlog.so.1.15 |
+  tar -xf - -C build-native/armada-libs
+podman exec starship-dual-build cmake -S /work/Starship -B /work/Starship/build-native \
+  -DFETCHCONTENT_FULLY_DISCONNECTED=ON '-DCMAKE_BUILD_RPATH=$ORIGIN/armada-libs'
+podman exec starship-dual-build cmake --build /work/Starship/build-native --target Starship starship-assets -j 5
+ldd -r build-native/Starship
+ldd -r build-native/starship-assets
+```
+
+Both binaries resolved the libraries on Ariadne. An isolated native
+offscreen launch loaded both archives and 740 controller mappings and
+ran to the planned 10-second timeout. The asset utility regenerated all
+13 port entries byte-for-byte. The December 21 publication archives
+predate this local repair.
+
 ## Remaining hardware verification
 
 The user has tested Corneria, Sector Y, radio, score, shield changes,
